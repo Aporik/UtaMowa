@@ -27,9 +27,10 @@
 - 항목: `video_id`, `title`, `title_ko`, `artist_name`, `appearances`(출전한 판), `championships`, `championship_rate`(우승÷출전), `match_wins`, `match_losses`, `match_win_rate`(승÷대결). 캐시하지 않는다.
 - 화면은 비율 정렬에서 `min_appearances=3`을 쓴다.
 
-`GET /api/worldcup/pool-summary?song_kind=` → `{song_kind,total,agencies[{name,count}],artists[{id,count}]}`
+`GET /api/worldcup/pool-summary?song_kind=&mv_only=` → `{song_kind,mv_only,total,agencies[{name,count}],artists[{id,count}]}`
 
-- 설정 화면용. `/api/explore/songs?kind=…&published_only=true`와 같은 탐색 쿼리 결과를 명의별·소속사별로 센다(협업 곡은 각 명의에 1회). 오리지널은 승인된 그룹 명의, 커버는 멤버 명의다. 종류별로 프로세스 메모리에 10분 캐시한다(2026-11-26 실측 첫 계산 오리지널 0.7초·747곡, 커버 2.1초·4,571곡).
+- 설정 화면용. `/api/explore/songs?kind=…&published_only=true`와 같은 탐색 쿼리 결과를 명의별·소속사별로 센다(협업 곡은 각 명의에 1회). 오리지널은 승인된 그룹 명의, 커버는 멤버 명의다. `mv_only=true`(오리지널 전용, 커버는 422)는 탐색의 같은 파라미터로 아티스트 공식 채널 영상만 센다. 종류·`mv_only`별로 프로세스 메모리에 10분 캐시한다(2026-11-26 실측 첫 계산 오리지널 0.7초·747곡, 커버 2.1초·4,571곡).
+- 오리지널 설정의 "영상 범위"는 `전체 (음원 포함)`(기본)과 `MV만` 중에서 고른다. `MV만`은 요약과 후보 조회에 `mv_only=true`를 보내고 판 이름에 `오리지널 MV`를 붙인다. 결과 제출과 랭킹은 범위를 구분하지 않고 같은 오리지널 집계에 합친다(저장 컬럼 없음). MV만 후보는 전체 오리지널 후보의 부분집합이라 기존 `unknown_song` 검증을 그대로 통과한다. 2026-11-29 운영 데이터 기준 전체 1,922곡, MV만 849곡이다.
 - 소속사 모드에서 영상이 있는 소속사를 여러 곳 고를 수 있다. `GET /api/explore/songs`에 `agency_names`를 반복해 보내고, 선택 중 하나에 속하는 영상의 합집합으로 대진을 만든다. 여러 소속사가 참여한 영상은 한 번만 포함한다. 후보 8곡부터 시작할 수 있다.
 - 화면은 2,000곡을 넘는 후보(무작위 커버 등)를 100곡 단위 페이지 20개를 무작위로 골라 표본으로 쓰고 "전체 N곡 중 무작위 표본"이라고 표시한다.
 

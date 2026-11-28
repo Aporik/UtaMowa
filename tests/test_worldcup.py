@@ -170,7 +170,8 @@ def test_pool_summary_endpoint_caches_per_kind(api, monkeypatch):
     from app.services import worldcup_pool
     calls = []
     monkeypatch.setattr(worldcup_pool, '_cache', {})
-    monkeypatch.setattr(worldcup_pool, '_entries', lambda session, kind: calls.append(kind) or [dict(artist_name='A')])
+    monkeypatch.setattr(worldcup_pool, '_entries', lambda session, kind, mv_only=False:
+                        calls.append(kind + (':mv' if mv_only else '')) or [dict(artist_name='A')])
     class Session:
         def execute(self, *_):
             return SimpleNamespace(all=lambda: [(1, 'A', 'Label')])
@@ -179,9 +180,13 @@ def test_pool_summary_endpoint_caches_per_kind(api, monkeypatch):
     module_app.dependency_overrides[get_catalog_session] = lambda: Session()
     first = client.get('/api/worldcup/pool-summary?song_kind=cover')
     assert first.status_code == 200, first.text
-    assert first.json() == dict(song_kind='cover', total=1, agencies=[dict(name='Label', count=1)],
+    assert first.json() == dict(song_kind='cover', mv_only=False, total=1, agencies=[dict(name='Label', count=1)],
                                 artists=[dict(id=1, count=1)])
     client.get('/api/worldcup/pool-summary?song_kind=cover')
     client.get('/api/worldcup/pool-summary')
-    assert calls == ['cover', 'original']
+    mv = client.get('/api/worldcup/pool-summary?mv_only=true')
+    assert mv.status_code == 200 and mv.json()['mv_only'] is True
+    client.get('/api/worldcup/pool-summary?song_kind=original&mv_only=true')
+    assert calls == ['cover', 'original', 'original:mv']
     assert client.get('/api/worldcup/pool-summary?song_kind=live').status_code == 422
+    assert client.get('/api/worldcup/pool-summary?song_kind=cover&mv_only=true').status_code == 422

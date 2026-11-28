@@ -72,7 +72,14 @@ const KINDS: { value: SongKind; label: string }[] = [
   { value: 'original', label: '오리지널' },
   { value: 'cover', label: '커버' },
 ]
+const VIDEO_SCOPES = [
+  { value: 'all', label: '전체 (음원 포함)' },
+  { value: 'mv', label: 'MV만' },
+] as const
 const songKind = ref<SongKind>('original')
+// Originals only: official-channel uploads (MVs) vs. also Topic distribution audio.
+const mvOnly = ref(false)
+const onlyMv = computed(() => songKind.value === 'original' && mvOnly.value)
 const mode = ref<WorldcupMode>('agency')
 const agencyNames = ref<string[]>([])
 const artistIds = ref<string[]>([])
@@ -111,7 +118,7 @@ const {
   loading: summaryLoading,
   error: summaryError,
   reload: reloadSummary,
-} = useResource((signal) => worldcupPoolSummary(songKind.value, signal), [songKind])
+} = useResource((signal) => worldcupPoolSummary(songKind.value, signal, onlyMv.value), [songKind, onlyMv])
 const eligibleAgencies = computed(() =>
   (summary.value?.agencies ?? [])
     .filter((option) => option.count > 0)
@@ -154,13 +161,18 @@ const headingKind = computed(() => {
   return kind === 'cover' ? '커버' : '오리지널'
 })
 const poolNoun = computed(() =>
-  songKind.value === 'cover' ? '커버 영상' : 'MV가 있는 오리지널 곡',
+  songKind.value === 'cover'
+    ? '커버 영상'
+    : onlyMv.value
+      ? 'MV가 있는 오리지널 곡'
+      : '영상이 있는 오리지널 곡',
 )
 const PAGE = 100
 const MAX_PAGES = 20
 // Large pools (thousands of covers) are sampled from random pages instead of read in full.
 async function fetchPool(names: string[], ids: number[], signal: AbortSignal) {
   const kind = songKind.value
+  const mv = onlyMv.value
   const read = (offset: number) =>
     api.songPage(
       kind,
@@ -176,6 +188,7 @@ async function fetchPool(names: string[], ids: number[], signal: AbortSignal) {
         limit: PAGE,
         publishedOnly: true,
         agencyNames: names,
+        mvOnly: mv,
       },
     )
   const first = await read(0)
@@ -198,14 +211,16 @@ const {
 } = useResource(
   async (signal) => {
     if (mode.value === 'agency')
-      return summary.value?.song_kind === songKind.value && agencyNames.value.length
+      return summary.value?.song_kind === songKind.value &&
+        Boolean(summary.value?.mv_only) === onlyMv.value &&
+        agencyNames.value.length
         ? fetchPool(agencyNames.value, [], signal)
         : null
     if (mode.value === 'artists')
       return artistIds.value.length ? fetchPool([], artistIds.value.map(Number), signal) : null
     return fetchPool([], [], signal)
   },
-  [songKind, mode, agencyNames, artistIds],
+  [songKind, onlyMv, mode, agencyNames, artistIds],
 )
 const pool = computed(() => poolData.value?.songs)
 const sampled = computed(() => {
@@ -238,7 +253,7 @@ function begin() {
   // Random mixes cap each artist so one prolific singer cannot fill the bracket.
   const cap = mode.value === 'random' ? Math.max(2, Math.ceil(size.value / 8)) : undefined
   const songs = drawSongs(pool.value, size.value, draw.value, Math.random, cap)
-  const kindLabel = songKind.value === 'cover' ? '커버' : '오리지널'
+  const kindLabel = songKind.value === 'cover' ? '커버' : onlyMv.value ? '오리지널 MV' : '오리지널'
   run.value = start(
     `${label.value} ${kindLabel} · ${size.value}강`,
     songs,
@@ -358,6 +373,27 @@ function views(song: WorldcupSong) {
                   {{ option.label }}
                 </ToggleGroupItem>
               </ToggleGroup>
+            </Field>
+            <Field v-if="songKind === 'original'">
+              <FieldLabel>영상 범위</FieldLabel>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                :model-value="mvOnly ? 'mv' : 'all'"
+                aria-label="영상 범위"
+                @update:model-value="(value) => value && (mvOnly = value === 'mv')"
+              >
+                <ToggleGroupItem
+                  v-for="option in VIDEO_SCOPES"
+                  :key="option.value"
+                  :value="option.value"
+                >
+                  {{ option.label }}
+                </ToggleGroupItem>
+              </ToggleGroup>
+              <p class="worldcup-hint">
+                MV만 고르면 아티스트 공식 채널 영상만 쓰고, 음원(Topic) 영상은 빼요.
+              </p>
             </Field>
             <Field>
               <FieldLabel>후보 범위</FieldLabel>

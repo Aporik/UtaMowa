@@ -69,6 +69,7 @@ class ArtistPoolCount(BaseModel):
 class WorldcupPoolSummary(BaseModel):
     """Playable songs per agency and per artist, for the setup screen."""
     song_kind: Literal['original', 'cover']
+    mv_only: bool = False
     total: int
     agencies: list[PoolCount]
     artists: list[ArtistPoolCount]

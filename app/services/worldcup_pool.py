@@ -16,9 +16,9 @@ _cache: dict[str, tuple[float, dict]] = {}
 _lock = Lock()
 
 
-def _entries(session, song_kind):
+def _entries(session, song_kind, mv_only=False):
     return CatalogRead(session).explore_songs(kind=song_kind, agency='all', q='', order='name', offset=0,
-                                              limit=1_000_000, published_only=True)['items']
+                                              limit=1_000_000, published_only=True, mv_only=mv_only)['items']
 
 
 def summarize(entries, artists):
@@ -41,16 +41,18 @@ def summarize(entries, artists):
     )
 
 
-def pool_summary(session, song_kind, now=None):
+def pool_summary(session, song_kind, now=None, mv_only=False):
     now = time.monotonic() if now is None else now
+    key = f'{song_kind}:mv' if mv_only else song_kind
     with _lock:
-        cached = _cache.get(song_kind)
+        cached = _cache.get(key)
         if cached and now - cached[0] < TTL_SECONDS:
             return cached[1]
     artists = session.execute(text('''SELECT a.id,a.name_native,g.name_native FROM artists a
         LEFT JOIN agencies g ON g.id=a.agency_id AND g.archived_at IS NULL
         WHERE a.archived_at IS NULL''')).all()
-    value = dict(song_kind=song_kind, **summarize(_entries(session, song_kind), artists))
+    value = dict(song_kind=song_kind, mv_only=mv_only,
+                 **summarize(_entries(session, song_kind, mv_only) if mv_only else _entries(session, song_kind), artists))
     with _lock:
-        _cache[song_kind] = (now, value)
+        _cache[key] = (now, value)
     return value

@@ -9,6 +9,7 @@
 - [x] T010 FR-007 월드컵 소속사 복수 선택과 영상 합집합 조회. [2026-11-26 검증](../../docs/records/backend/worldcup-agencies-2026-11-26.md)
 - [x] T011 FR-002·FR-008·SC-002 오리지널·커버 8강 선택, 완료 판 검증 및 저장 규모 제약 확장. [2026-11-27 검증](../../docs/records/backend/worldcup-eight-2026-11-27.md)
 - [x] T012 8강 지원 백엔드와 웹 배포 확인, migration 009 운영 적용 및 공개 랭킹 조회 검증. [2026-11-29 운영 적용 기록](../../docs/records/backend/worldcup-eight-2026-11-29.md)
+- [x] T014 FR-013·SC-003 오리지널 영상 범위(전체·MV만) 선택, `mv_only` 탐색·요약 파라미터. [2026-11-29 검증](../../docs/records/backend/worldcup-mv-only-2026-11-29.md) 운영 배포는 남았다.
 - [ ] T013 SC-002 첫 실제 8강 완료 판의 저장 및 해당 곡 종류의 공개 랭킹 반영 확인.
 - [x] T008 008 지원 백엔드와 운영 프록시 확인, migration 008 적용, 운영 DB 스키마·제출 경로·공개 랭킹 검증. 제출 성공과 집계 반영은 첫 실제 완료 판에서 확인한다. [2026-11-27 운영 검증](../../docs/records/backend/worldcup-ranking-2026-11-27.md)
 - [ ] T005 배포 후 실제 MV 재생·모바일 사용성 확인.

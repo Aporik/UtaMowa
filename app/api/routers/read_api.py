@@ -34,7 +34,7 @@ def explore_songs(service:Catalog,response:Response,
                   artist_ids:Annotated[list[Annotated[int,Field(ge=1)]]|None,Query(max_length=100)]=None,
                   genres:Annotated[list[GenreTag]|None,Query(max_length=16)]=None,
                   moods:Annotated[list[MoodTag]|None,Query(max_length=10)]=None,
-                  start:date|None=None,end:date|None=None,published_only:bool=False):
+                  start:date|None=None,end:date|None=None,published_only:bool=False,mv_only:bool=False):
     if start and end and start>end:
         raise HTTPException(422,'시작일은 종료일보다 늦을 수 없습니다.')
     if kind != 'original' and (genres or moods):
@@ -45,8 +45,10 @@ def explore_songs(service:Catalog,response:Response,
         raise HTTPException(422,'게시된 영상 필터는 커버·오리지널 탐색에서 사용합니다.')
     if agency_names and agency != 'all':
         raise HTTPException(422,'복수 소속사와 단일 소속사 필터는 함께 사용할 수 없습니다.')
+    if mv_only and kind != 'original':
+        raise HTTPException(422,'MV 필터는 오리지널 곡에서 사용합니다.')
     try:
-        result = service.explore_songs(kind=kind,agency=agency,agency_names=sorted(set(agency_names or [])),q=q.strip(),order=order,offset=offset,limit=limit,artist_ids=sorted(set(artist_ids or [])),start=start,end=end,genres=sorted(set(genres or [])),moods=sorted(set(moods or [])),published_only=published_only)
+        result = service.explore_songs(kind=kind,agency=agency,agency_names=sorted(set(agency_names or [])),q=q.strip(),order=order,offset=offset,limit=limit,artist_ids=sorted(set(artist_ids or [])),start=start,end=end,genres=sorted(set(genres or [])),moods=sorted(set(moods or [])),published_only=published_only,mv_only=mv_only)
     except MusicTagCatalogUnavailable:
         raise HTTPException(503, '음악 분류 자료를 사용할 수 없습니다. 장르·분위기 필터를 해제하거나 잠시 후 다시 시도하세요.') from None
     return finish(response,service,result)

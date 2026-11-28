@@ -60,7 +60,11 @@ def test_song_endpoint_contract_auth_and_input_validation(monkeypatch):
             assert response.json()['offset'] == 24
             assert calls[-1]['q'] == 'Song' and calls[-1]['agency'] == 'Group'
         assert client.get('/api/explore/songs?kind=original&published_only=true&order=latest&limit=10').status_code == 200
-        assert calls[-1]['published_only'] is True and calls[-1]['limit'] == 10
+        assert calls[-1]['published_only'] is True and calls[-1]['limit'] == 10 and calls[-1]['mv_only'] is False
+        assert client.get('/api/explore/songs?kind=original&published_only=true&mv_only=true').status_code == 200
+        assert calls[-1]['mv_only'] is True
+        for query in ['kind=cover&mv_only=true','kind=utawaku&mv_only=true','kind=original&mv_only=bad']:
+            assert client.get('/api/explore/songs?'+query).status_code == 422
         for query in ['kind=bad','order=bad','limit=0','limit=101','offset=-1','kind=utawaku&published_only=true','kind=cover&published_only=bad']:
             assert client.get('/api/explore/songs?'+query).status_code == 422
         assert client.get('/api/explore/songs?kind=cover&artist_ids=2&artist_ids=1&artist_ids=2').status_code==200
@@ -93,6 +97,26 @@ def test_home_songs_filter_before_pagination_and_use_publication_order(store, ki
         page = explore(session, kind=kind, agency='all', q='', order='latest', offset=0, limit=10, published_only=True)
         assert page['total'] == 12
         assert [item['youtube_video_id'] for item in page['items']] == [f'home{n:07}' for n in range(11, 1, -1)]
+
+
+def test_original_mv_only_excludes_topic_distribution_audio(store):
+    db, engine = store
+    artist, *_ = seed(db)
+    account = db.execute('SELECT account_id FROM artist_external_accounts WHERE artist_id=%s', (artist,)).fetchone()[0]
+    topic = row(db, 'external_accounts', platform='youtube', platform_id='UC'+'t'*22,
+                url='https://www.youtube.com/channel/UC'+'t'*22, collection_enabled=False)
+    for name, source in [('mvvideo0001', account), ('topicaudio1', topic)]:
+        video = row(db, 'videos', platform='youtube', platform_video_id=name, title=name,
+                    published_at='2020-01-01T00:00:00Z', duration_seconds=240, source_account_id=source)
+        recording = row(db, 'recordings', title_native=name, official_video_id=video)
+        row(db, 'recording_artists', recording_id=recording, artist_id=artist, role='primary')
+    db.commit()
+    with Session(engine) as session:
+        everything = explore(session, kind='original', agency='all', q='', order='name', offset=0, limit=10, published_only=True)
+        mv = explore(session, kind='original', agency='all', q='', order='name', offset=0, limit=10,
+                     published_only=True, mv_only=True)
+    assert {item['youtube_video_id'] for item in everything['items']} == {'mvvideo0001', 'topicaudio1'}
+    assert [item['youtube_video_id'] for item in mv['items']] == ['mvvideo0001']
 
 
 def test_view_batches_keep_previous_video_counts_and_other_namespaces(store):

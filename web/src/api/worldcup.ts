@@ -24,6 +24,7 @@ export type WorldcupStatOrder = 'championships' | 'championship_rate' | 'match_w
 export type WorldcupSongKind = 'original' | 'cover'
 export interface WorldcupPoolSummary {
   song_kind: WorldcupSongKind
+  mv_only?: boolean
   total: number
   agencies: { name: string; count: number }[]
   artists: { id: number; count: number }[]
@@ -95,9 +96,13 @@ export async function worldcupStats(
 export async function worldcupPoolSummary(
   songKind: WorldcupSongKind,
   signal?: AbortSignal,
+  mvOnly = false,
 ): Promise<WorldcupPoolSummary> {
-  if (isMock) return { song_kind: songKind, total: 0, agencies: [], artists: [] }
-  const response = await fetch(`/api/worldcup/pool-summary?song_kind=${songKind}`, {
+  const only = songKind === 'original' && mvOnly
+  if (isMock) return { song_kind: songKind, mv_only: only, total: 0, agencies: [], artists: [] }
+  const params = new URLSearchParams({ song_kind: songKind })
+  if (only) params.set('mv_only', 'true')
+  const response = await fetch(`/api/worldcup/pool-summary?${params}`, {
     headers: { Accept: 'application/json' },
     signal,
   })

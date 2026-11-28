@@ -15,11 +15,15 @@ ORIGINAL_RECORDING_SQL = f"""r.archived_at IS NULL
   AND NOT EXISTS(SELECT 1 FROM covers c WHERE c.video_id=r.official_video_id AND c.archived_at IS NULL AND {COVER_TITLE_SQL})
   AND NOT {RELEASED_COVER_SQL}"""
 ORIGINAL_RECORDING_PARAMS = COVER_TITLE_PARAMS | RELEASED_COVER_PARAMS
+# Uploads from a channel an artist owns (MVs and other official uploads), as opposed to
+# auto-generated "- Topic" distribution audio, whose accounts are not owned by any artist.
+OFFICIAL_CHANNEL_VIDEO_SQL = """EXISTS(SELECT 1 FROM artist_external_accounts mv_owner
+  WHERE mv_owner.account_id=v.source_account_id AND mv_owner.relationship='owner')"""
 AGENCY_SCOPE_SQL = """(:agency='all' OR (:agency='independent' AND g.id IS NULL) OR g.name_native=:agency)
   AND (cardinality(CAST(:agency_names AS text[]))=0 OR g.name_native=ANY(CAST(:agency_names AS text[])))"""
 
 
-def explore(session, *, kind, agency, q, order, offset, limit, repository=None, artist_ids=None, agency_names=None, start=None, end=None, genres=None, moods=None, music_tags=None, published_only=False):
+def explore(session, *, kind, agency, q, order, offset, limit, repository=None, artist_ids=None, agency_names=None, start=None, end=None, genres=None, moods=None, music_tags=None, published_only=False, mv_only=False):
     repo = repository or CatalogReadRepository(session)
     params = {'agency': agency, 'agency_names': agency_names or [], 'artists':artist_ids or [], 'start':start,'end':end,'query': '%' + q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%', 'short_marker': SHORT_MARKER, **COVER_TITLE_PARAMS, **RELEASED_COVER_PARAMS, **SHARED_PARAMS}
     scope = f"a.archived_at IS NULL AND a.show_in_catalog AND {AGENCY_SCOPE_SQL}"
@@ -109,7 +113,7 @@ def explore(session, *, kind, agency, q, order, offset, limit, repository=None, 
               {ORIGINAL_VIDEO_JOIN_SQL}
               LEFT JOIN collection_states cs ON cs.external_account_id=v.source_account_id
               WHERE {ORIGINAL_RECORDING_SQL} AND {ORIGINAL_ARTIST_SQL}
-                AND {AGENCY_SCOPE_SQL}
+                AND {AGENCY_SCOPE_SQL}{' AND ' + OFFICIAL_CHANNEL_VIDEO_SQL if mv_only else ''}
               GROUP BY CASE WHEN v.id IS NULL THEN r.id END,v.id,cs.external_account_id
               HAVING cardinality(CAST(:artists AS integer[]))=0 OR bool_or(
                 a.id=ANY(CAST(:artists AS integer[])) OR ra.source_artist_id=ANY(CAST(:artists AS integer[])) OR EXISTS(

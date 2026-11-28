@@ -173,6 +173,26 @@ describe('real API requests', () => {
     expect(result.performances[0].artist.id).toBe(rawArtist.id)
     expect(result.total).toBe(51)
   })
+  it('sends the MV-only filter for original songs only', async () => {
+    const seen: URLSearchParams[] = []
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+      seen.push(new URL(path, 'http://localhost').searchParams)
+      return json({ items: [], total: 0, offset: 0, limit: 100 })
+    }))
+    const { backendApi } = await import('@/api/backend')
+    const options = { limit: 100, publishedOnly: true, mvOnly: true }
+    await backendApi.songPage('original', 'all', 'mv-only', 'high', 0, undefined, [], {}, {}, options)
+    await backendApi.songPage('cover', 'all', 'mv-only', 'high', 0, undefined, [], {}, {}, options)
+    expect(seen.map((params) => params.get('mv_only'))).toEqual(['true', null])
+    const { worldcupPoolSummary } = await import('@/api/worldcup')
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+      seen.push(new URL(path, 'http://localhost').searchParams)
+      return json({ song_kind: 'original', mv_only: true, total: 0, agencies: [], artists: [] })
+    }))
+    await worldcupPoolSummary('original', undefined, true)
+    await worldcupPoolSummary('cover', undefined, true)
+    expect(seen.slice(2).map((params) => params.get('mv_only'))).toEqual(['true', null])
+  })
   it('loads only a page of archive summaries, without requesting complete setlists', async () => {
     vi.stubGlobal(
       'fetch',

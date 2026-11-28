@@ -92,7 +92,9 @@ def stats(session: Annotated[Session, Depends(get_catalog_session)], response: R
 
 @router.get('/pool-summary', response_model=WorldcupPoolSummary)
 def pool(session: Annotated[Session, Depends(get_catalog_session)], response: Response,
-         song_kind: SongKind = 'original'):
+         song_kind: SongKind = 'original', mv_only: bool = False):
     """Playable songs per agency and artist (read-only, cached for a few minutes)."""
+    if mv_only and song_kind != 'original':
+        raise HTTPException(422, 'mv_only is only available for original songs')
     response.headers['Cache-Control'] = 'private, max-age=300'
-    return pool_summary(session, song_kind)
+    return pool_summary(session, song_kind, mv_only=mv_only)
