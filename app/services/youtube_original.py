@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.integrations.youtube_cover_rules import is_cover_title
 from app.services.recording_youtube_match import choose, normal, versions, title_matches
 
-POLICY = 'youtube-original-evidence-4'
+POLICY = 'youtube-original-evidence-5'
 ORIGINAL = re.compile(r'\boriginal\b(?!\s*(?:music\s*)?(?:MV|video)\b)|オリジナル(?:楽曲|曲|ソング)|오리지널\s*곡', re.I)
 EXCLUDED = re.compile(r'歌枠|歌配信|カラオケ配信|耐久|切り抜き|reaction|踊ってみた|弾いてみた|演奏してみた|'
                       r'\blive\s+(?:video|performance|at)\b|ライブ映像|'
@@ -22,8 +22,12 @@ RELEASE_HEADER = re.compile(r'^([^「『]+?)\s*(?:「([^」]+)」|『([^』]+)�
 CREDIT_FIELD = re.compile(r'^([\w\s,&/・、]+)\s*[:：]\s*\S', re.I)
 PREMIERE_TITLE = re.compile(r'music\s*video|\bMV\b|オリジナル|original', re.I)
 STREAM_TITLE = re.compile(r'livestream|live\s+stream|配信|生放送|雑談|同時視聴|ライブ|\blive\b', re.I)
+# The upload declares itself an original song (song, not just visuals: オリジナルMV alone is not enough),
+# e.g. "2ndオリジナルソングMVです", "初めての...!! オリジナルソングMVです", "オリジナル曲になります".
+SELF_ORIGINAL = re.compile(r'オリジナル\s*(?:ソング|楽曲|曲)\s*(?:MV|ミュージックビデオ)?\s*'
+                           r'(?:です|になります|を公開|が完成|をお届け)', re.I)
 GUEST_SUFFIX = re.compile(r'\s*(?:[（(](?:with|feat\.?|ft\.?)\s+[^）)]+[）)]|\b(?:feat\.?|ft\.?)\s+.+)$', re.I)
-VOCAL = re.compile(r'^\s*[・●◆◇★☆■□▶▷◎\-＊*]*\s*'
+VOCAL = re.compile(r'^\s*[・●◆◇★☆■□▶▷◎✭✦✧✩✪♪♫❖\-＊*]*\s*'
     r'(?:vocals?|歌唱|歌|唄|ボーカル|singer|artist|アーティスト)'
     r'(?!\s+(?:editor|edit|mix|direction|recording)\b)'
     r'(?:\s*[&＆/・]\s*(?:movie|動画|music|lyrics?|作詞|作曲|絵|illustration|animation|映像))*'
@@ -61,6 +65,15 @@ def description_release(video) -> tuple[str, str] | None:
         if roles & {'lyrics', 'lyric', '作詞'} and roles & {'music', 'composition', '作曲'}:
             releases.add((artist, title))
     return next(iter(releases)) if len(releases) == 1 else None
+
+
+def song_title(title, owners) -> str:
+    """'【MV】Song /Artist (Official)' -> 'Song'; keep the upload title unless exactly one field remains."""
+    aliases = {normal(alias) for owner in owners for alias in owner['aliases'] if alias}
+    stripped = re.sub(r'【[^】]*】|\[[^\]]*\]|[（(]\s*(?:official|公式|MV|music\s*video)[^）)]*[）)]', ' ', title, flags=re.I)
+    fields = [f.strip() for f in re.split(r'\s*[/／|｜]\s*|\s+[-–—]\s+', stripped) if f.strip()]
+    rest = [f for f in fields if normal(f) not in aliases and normal(f)]
+    return rest[0] if len(rest) == 1 and len(fields) > 1 else title
 
 
 def eligible(video) -> bool:
@@ -115,6 +128,8 @@ def decide(video, scope) -> OriginalDecision:
     # can identify the performer when there is no separate vocal credit.
     stated = bool(release or ORIGINAL.search(video.title) or ORIGINAL_TAG.search(video.description))
     if not stated:
+        stated = any(SELF_ORIGINAL.search(line) for line in video.description.splitlines()[:20])
+    if not stated:
         for line in video.description.splitlines()[:20]:
             if re.match(r'^\s*(?:本作は|この曲は|This\s+is\s+(?:my|our|an?)\s+)?(?:オリジナル(?:楽曲|曲)|original\s+song)', line, re.I):
                 quotes = re.findall(r'[「『“"]([^」』”"]+)[」』”"]', line)
@@ -150,7 +165,7 @@ def decide(video, scope) -> OriginalDecision:
     if not credited:
         return OriginalDecision(status='review_required', reason='explicit_vocal_credit_required')
     quotes = re.findall(r'[「『“"]([^」』”"]+)[」』”"]', video.title)
-    title = release[1] if release else (quotes[0] if len(quotes) == 1 else video.title)
+    title = release[1] if release else (quotes[0] if len(quotes) == 1 else song_title(video.title, owners))
     reason = 'description_release_credits' if release else 'explicit_original_and_registered_vocal'
     return OriginalDecision(status='new_original', reason=reason,
                             title=title, artist_ids=sorted(credited))

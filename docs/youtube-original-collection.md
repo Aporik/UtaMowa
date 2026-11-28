@@ -20,6 +20,8 @@
 
 정책 `youtube-original-evidence-4`는 기존 곡 태그와 가창 필드에 더해 설명의 발매 크레딧을 읽는다. 3분 이상인 영상은 설명 첫 20줄에 정확한 등록 owner와 영상 제목에 일치하는 인용 곡명이 나오고, 이어서 작사와 작곡 크레딧이 확인되면 완료된 프리미어도 매칭 대상으로 삼는다. 예를 들어 `理芽「ハウメニ」` 뒤의 `Lyrics, Music & Arrangement: 笹川真生`은 유효하다. 커버·방송·홍보 영상은 제외하고, 명의가 불명확하거나 같은 곡의 기존 발매와 충돌하면 검토로 남긴다. 이 판정의 운영 일일 적용은 worker 배포 후 확인한다. [과거 영상 반영 기록](records/data/youtube-original-release-credits-2026-11-29.md)
 
+정책 `youtube-original-evidence-5`(2026-11-29)는 설명 첫 20줄의 자기 선언 문장(`2ndオリジナルソングMVです`, `オリジナル曲になります` 등)도 오리지널 근거로 인정한다. 가창 크레딧 앞의 `✭`·`♪` 같은 글머리표도 읽는다. 인용부호가 없는 제목(`【MV】曲名 /アーティスト (Official)`)은 꼬리표와 owner 필드를 걷어낸 곡명을 쓴다. [노아 폴라리스 반영 기록](records/data/youtube-original-self-declared-2026-11-29.md)
+
 purpose=original typed 작업은 기존 archive/cover payload와 key를 바꾸지 않는다. 공유 연결 풀·작업별 Session·계정/영상·lease·영상별 잠금·snapshot을 사용하고 저장 직전에 owner/명의·대상 녹음을 다시 확인한다. 같은 영상의 기존 녹음·cover/archive·보관 행·수동 링크는 보존한다. 원문 설명·영상/채널 ID·판정은 source_documents에, 녹음/가창 생성이나 영상 연결의 전후 값·출처는 catalog_imports/catalog_changes에 저장한다.
 
 미확정은 review_candidate로 보존하며 일반 poll이 완료된 동일 후보를 무한 재처리하지 않는다. 재검토는 명시적 요청이 필요하다. 새 앨범 없이도 녹음·명의·영상으로 기존 오리지널 목록/홈에서 조회한다. OpenAI·댓글·Spotify·Discord·Calendar·가사/번역 호출은 추가하지 않는다.

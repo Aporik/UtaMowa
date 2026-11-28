@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch, onScopeDispose } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch, onScopeDispose } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import { api } from '@/api/client'
-import type { Cover, CoverOrder } from '@/api/types'
+import type { Cover, CoverOrder, ExploredSong } from '@/api/types'
 import { useResource } from '@/composables/useResource'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,7 +15,34 @@ import {
 } from '@/components/ui/select'
 import ResourceState from '@/components/ResourceState.vue'
 import CoverCard from '@/components/CoverCard.vue'
-const props = defineProps<{ artistId: number }>()
+import SongVideoDialog from '@/components/SongVideoDialog.vue'
+const props = defineProps<{ artistId: number; artistName?: string }>()
+// Covers play in the same in-page dialog as original songs.
+const playing = shallowRef<ExploredSong | null>(null)
+let trigger: HTMLElement | null = null
+function play(cover: Cover, from: HTMLElement) {
+  trigger = from
+  playing.value = {
+    key: `cover:${cover.id}`,
+    title: cover.title,
+    title_ko: null,
+    artist_name: props.artistName ?? '',
+    youtube_video_id: cover.youtube_video_id,
+    view_count: cover.view_count ?? null,
+    views_updated_at: null,
+    performance_count: null,
+    artist_count: null,
+    archive_id: null,
+    start_seconds: null,
+    published_at: cover.published_at,
+  }
+}
+function close() {
+  playing.value = null
+  nextTick(() => {
+    if (trigger?.isConnected) trigger.focus()
+  })
+}
 const order = ref<CoverOrder>('latest')
 const extra = ref<Cover[]>([])
 const moreLoading = ref(false)
@@ -79,7 +106,7 @@ async function loadMore() {
       @retry="reload"
     >
       <div class="live-grid">
-        <CoverCard v-for="cover in covers" :key="cover.id" :cover="cover" />
+        <CoverCard v-for="cover in covers" :key="cover.id" :cover="cover" @play="play" />
       </div>
       <Button
         v-if="(data?.total ?? 0) > covers.length"
@@ -93,5 +120,6 @@ async function loadMore() {
       </Button>
       <p v-if="moreError" role="alert" class="text-sm text-destructive mt-3">{{ moreError }}</p>
     </ResourceState>
+    <SongVideoDialog :song="playing" @close="close" />
   </section>
 </template>

@@ -53,6 +53,33 @@ def test_description_can_establish_original_without_title_marker():
     assert decide(video(title='Artist「New Song」', description='原曲: オリジナル曲「New Song」\nVocal: Artist'), scope()).status == 'review_required'
 
 
+@pytest.mark.parametrize('line', ['なんと！前回から１カ月で…！2ndオリジナルソングMVです…!!',
+                                  '念願の…!!　初めての...!!　オリジナルソングMVです…!!', '新しいオリジナル曲になります！'])
+def test_description_self_declared_original_song_establishes_original(line):
+    result = decide(video(title='【MV】New Song /Artist (Official)', description=line + '\n\n✭Vocal：Artist'), scope())
+    assert result.status == 'new_original' and result.artist_ids == [1] and result.title == 'New Song'
+
+
+@pytest.mark.parametrize('description', [
+    'オリジナルMVです！\nVocal: Artist',                      # original visuals only
+    'オリジナルソングMVです\n本家: Someone\nVocal: Artist',   # cover marker still wins
+    'オリジナルソングMVです',                                  # no vocal credit
+    'オリジナル曲もよろしくね\nVocal: Artist',                 # not a statement about this upload
+])
+def test_self_declared_original_keeps_cover_and_vocal_rules(description):
+    assert decide(video(title='【MV】New Song /Artist (Official)', description=description), scope()).status == 'review_required'
+
+
+@pytest.mark.parametrize('title,expected', [
+    ('【MV】Canopus /ノア・ポラリス (Official)', 'Canopus'), ('ホシノ☆カケラ / Artist【MV】', 'ホシノ☆カケラ'),
+    ('Artist - New Song', 'New Song'), ('New Song (Official)', 'New Song (Official)'),
+    ('A / B / Artist', 'A / B / Artist'),
+])
+def test_song_title_drops_tags_and_owner_field_only_when_unambiguous(title, expected):
+    from app.services.youtube_original import song_title
+    assert song_title(title, [{'id': 1, 'aliases': ['Artist', 'ノア・ポラリス']}]) == expected
+
+
 def release_video(**updates):
     started_at = datetime.now(UTC) - timedelta(days=1)
     return video(**{

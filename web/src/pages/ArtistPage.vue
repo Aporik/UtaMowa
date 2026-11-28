@@ -301,7 +301,7 @@ function returnToList() {
             </ResourceState>
           </TabsContent>
           <TabsContent value="covers" class="pt-4 min-[769px]:pt-6">
-            <ArtistCovers :key="id" :artist-id="Number(id)" />
+            <ArtistCovers :key="id" :artist-id="Number(id)" :artist-name="data?.artist.name" />
           </TabsContent>
           <TabsContent value="statistics" class="pt-4 min-[769px]:pt-6">
             <ResourceState :loading="statsLoading" :error="statsError" @retry="reloadStats">

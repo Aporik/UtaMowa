@@ -6,11 +6,26 @@ import { formatDate, formatTime } from '@/lib/dates'
 import { Badge } from '@/components/ui/badge'
 import { formatSubscribers } from '@/lib/subscribers'
 const props = defineProps<{ cover: Cover }>()
+const emit = defineEmits<{ play: [cover: Cover, trigger: HTMLElement] }>()
 const failed = ref(false)
 const validId = computed(() => /^[A-Za-z0-9_-]{11}$/.test(props.cover.youtube_video_id))
 const url = computed(() =>
   validId.value ? `https://www.youtube.com/watch?v=${props.cover.youtube_video_id}` : undefined,
 )
+// A plain click plays in the page; modified/middle clicks keep opening YouTube in a new tab.
+function click(event: MouseEvent) {
+  if (
+    !url.value ||
+    event.button !== 0 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return
+  event.preventDefault()
+  emit('play', props.cover, event.currentTarget as HTMLElement)
+}
 </script>
 <template>
   <component
@@ -19,6 +34,9 @@ const url = computed(() =>
     :target="url ? '_blank' : undefined"
     rel="noopener noreferrer"
     class="live-card"
+    :aria-haspopup="url ? 'dialog' : undefined"
+    :aria-label="url ? `${cover.title} 재생` : undefined"
+    @click="click"
   >
     <div class="live-thumb">
       <img
@@ -51,8 +69,6 @@ const url = computed(() =>
           조회수 {{ formatSubscribers(cover.view_count) }}회
         </span>
       </template>
-      <span aria-hidden="true">・</span>
-      <span>YouTube ↗</span>
     </div>
   </component>
 </template>
