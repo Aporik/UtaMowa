@@ -1,8 +1,6 @@
 # 곡 월드컵(오리지널·커버) 결과·통계
 
-최종 확인 2026-11-27. 운영 DB에 migration 008을 적용했고 오리지널·커버 공개 랭킹 조회를 확인했다. [운영 검증 기록](records/backend/worldcup-ranking-2026-11-27.md)
-
-8강은 코드와 로컬 검증까지 완료했다. 운영에서는 8강 지원 백엔드, migration 009, 웹 배포가 필요하다. [8강 검증 기록](records/backend/worldcup-eight-2026-11-27.md)
+최종 확인 2026-11-29. 운영 웹과 백엔드가 8강을 지원하며 운영 DB에 migration 009를 적용했다. 오리지널·커버 공개 랭킹 조회를 확인했고, 실제 완료 판의 저장과 집계 반영은 첫 플레이로 확인할 항목이다. [8강 운영 적용 기록](records/backend/worldcup-eight-2026-11-29.md)
 
 요구사항은 [018-original-worldcup](../specs/018-original-worldcup/spec.md), 복수 소속사 검증 결과는 [작업 기록](records/backend/worldcup-agencies-2026-11-26.md)에 있다.
 
@@ -32,7 +30,7 @@
 `GET /api/worldcup/pool-summary?song_kind=` → `{song_kind,total,agencies[{name,count}],artists[{id,count}]}`
 
 - 설정 화면용. `/api/explore/songs?kind=…&published_only=true`와 같은 탐색 쿼리 결과를 명의별·소속사별로 센다(협업 곡은 각 명의에 1회). 오리지널은 승인된 그룹 명의, 커버는 멤버 명의다. 종류별로 프로세스 메모리에 10분 캐시한다(2026-11-26 실측 첫 계산 오리지널 0.7초·747곡, 커버 2.1초·4,571곡).
-- 소속사 모드에서 영상이 있는 소속사를 여러 곳 고를 수 있다. `GET /api/explore/songs`에 `agency_names`를 반복해 보내고, 선택 중 하나에 속하는 영상의 합집합으로 대진을 만든다. 여러 소속사가 참여한 영상은 한 번만 포함한다. 8강 배포 후에는 후보 8곡부터 시작할 수 있다.
+- 소속사 모드에서 영상이 있는 소속사를 여러 곳 고를 수 있다. `GET /api/explore/songs`에 `agency_names`를 반복해 보내고, 선택 중 하나에 속하는 영상의 합집합으로 대진을 만든다. 여러 소속사가 참여한 영상은 한 번만 포함한다. 후보 8곡부터 시작할 수 있다.
 - 화면은 2,000곡을 넘는 후보(무작위 커버 등)를 100곡 단위 페이지 20개를 무작위로 골라 표본으로 쓰고 "전체 N곡 중 무작위 표본"이라고 표시한다.
 
 ## 로컬 판 구분
@@ -45,4 +43,4 @@
 
 ## 배포 순서
 
-앱은 DB의 마이그레이션 목록이 아는 조합이어야 동작한다. **008을 지원하는 백엔드를 먼저 배포한 뒤** `scripts/migrate_catalog.py --apply`로 008을 적용하고 `--verify`로 확인한다. 반대 순서면 배포된 구 백엔드의 조회가 모두 실패한다. 프론트(`server.mjs`)는 백엔드와 함께 배포한다.
+대상 DB 마이그레이션 버전을 지원하는 백엔드를 먼저 배포한다. `scripts/migrate_catalog.py --apply`로 적용하고 `--verify`로 확인한다. 프론트의 결과 제출 프록시는 migration 008 적용 후 사용할 수 있으며, 8강 선택은 migration 009 적용을 확인한 뒤 공개한다.
