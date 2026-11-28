@@ -4,6 +4,8 @@
 
 같은 날 후속 요청으로 과거 누락곡을 명시적으로 조사·반영했다. [실제 보완 기록](records/data/youtube-original-backfill-2026-11-22.md): 신규 40곡·기존 공식 영상 연결 14건. 아래 최초 구현 검증과 실제 반영을 구분한다. 일일 worker 운영 배포는 아직 하지 않았다.
 
+2026-11-29 등록 채널 144개를 재검사해 기존 음원 영상 연결 95건과 신규 녹음 6곡을 반영했다. [전 범위 조사 및 운영 검증](records/data/youtube-original-catalog-audit-2026-11-29.md) 같은 날 미등록 `- Topic` 채널의 배급 음원 1,071건을 곡명·크레딧·길이 대조로 기존 녹음에 연결했다. 이 연결은 일회성 반영이며 일일 worker에는 포함되지 않는다. [Topic 연결 기록](records/data/youtube-original-topic-2026-11-29.md)
+
 ## 주기와 대상
 
 기존 YouTube 수집의 YOUTUBE_POLL_INTERVAL_SECONDS 기본 86400초를 공유한다. 활성 external_accounts의 고정 채널 ID·owner 관계를 사용하며 uploads 최대 4페이지/200개를 확인한다. 최초 youtube_baseline_at 이전 영상은 자동 과거 수집하지 않는다. 조회 API는 수집하지 않는다.
@@ -16,7 +18,7 @@
 
 기존 녹음과 연결되지 않는 새 곡은 제목의 명시적 original/오리지널 표기 또는 설명 첫 20줄에서 현재 곡명을 인용한 오리지널 안내가 있어야 한다. 설명의 Vocal/歌唱/歌/Artist 등 가창 크레딧이 등록 owner의 정확한 이름·별칭과 일치해야 한다. official/MV만으로 새 음원을 만들지 않으며 미등록 협업자는 추측하지 않는다. 제목을 유일한 인용 제목으로 분리할 수 없으면 영상 제목을 보존한다. 앨범·발매일·song_id를 추측해 만들지 않는다.
 
-최종 정책 `youtube-original-evidence-3`은 설명의 정확한 곡 태그(originalsong/originalmusic/オリジナル曲)와 `Vocal & Movie` 복합 필드도 읽는다. `Original MV/オリジナルMV`만으로는 창작곡 근거가 되지 않는다. 알려진 그룹 이름 뒤 괄호 멤버 표기는 그룹 명의로만 연결하고 개별 명의를 만들지 않는다. 90초 미만/길이 미상·short.ver·1Chorus·홍보/티저 표기는 자동 등록하지 않는다.
+정책 `youtube-original-evidence-4`는 기존 곡 태그와 가창 필드에 더해 설명의 발매 크레딧을 읽는다. 3분 이상인 영상은 설명 첫 20줄에 정확한 등록 owner와 영상 제목에 일치하는 인용 곡명이 나오고, 이어서 작사와 작곡 크레딧이 확인되면 완료된 프리미어도 매칭 대상으로 삼는다. 예를 들어 `理芽「ハウメニ」` 뒤의 `Lyrics, Music & Arrangement: 笹川真生`은 유효하다. 커버·방송·홍보 영상은 제외하고, 명의가 불명확하거나 같은 곡의 기존 발매와 충돌하면 검토로 남긴다. 이 판정의 운영 일일 적용은 worker 배포 후 확인한다. [과거 영상 반영 기록](records/data/youtube-original-release-credits-2026-11-29.md)
 
 purpose=original typed 작업은 기존 archive/cover payload와 key를 바꾸지 않는다. 공유 연결 풀·작업별 Session·계정/영상·lease·영상별 잠금·snapshot을 사용하고 저장 직전에 owner/명의·대상 녹음을 다시 확인한다. 같은 영상의 기존 녹음·cover/archive·보관 행·수동 링크는 보존한다. 원문 설명·영상/채널 ID·판정은 source_documents에, 녹음/가창 생성이나 영상 연결의 전후 값·출처는 catalog_imports/catalog_changes에 저장한다.
 

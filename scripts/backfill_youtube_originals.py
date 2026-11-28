@@ -35,7 +35,7 @@ def save(path, data):
     temporary.replace(path)
 
 
-def read_scope():
+def read_scope(*, include_disabled=False):
     it = get_catalog_session()
     session = next(it)
     try:
@@ -47,11 +47,11 @@ def read_scope():
             JOIN artists a ON a.id=ae.artist_id AND a.archived_at IS NULL
             LEFT JOIN recording_artists ra ON ra.artist_id=a.id
             LEFT JOIN recordings r ON r.id=ra.recording_id AND r.archived_at IS NULL
-            WHERE e.platform='youtube' AND e.archived_at IS NULL AND e.collection_enabled
+            WHERE e.platform='youtube' AND e.archived_at IS NULL AND (e.collection_enabled OR :include_disabled)
               AND (a.show_in_catalog OR EXISTS(SELECT 1 FROM artist_group_members gm
                    JOIN artists member ON member.id=gm.member_id WHERE gm.group_id=a.id
                    AND gm.left_on IS NULL AND member.archived_at IS NULL AND member.show_in_catalog))
-            GROUP BY e.id ORDER BY linked,e.id''')).mappings()]
+            GROUP BY e.id ORDER BY linked,e.id'''), {'include_disabled': include_disabled}).mappings()]
         linked = set(session.execute(text('''SELECT v.platform_video_id FROM videos v JOIN recordings r
             ON r.official_video_id=v.id WHERE v.platform='youtube' ''')).scalars())
     finally:
@@ -121,10 +121,10 @@ def candidate(item):
     return bool(ORIGINAL.search(title)) or not STREAM.search(title)
 
 
-def apply_video(account, video, decision, identity):
+def apply_video(account, video, decision, identity, *, request_run=RUN):
     request = JobRequest(job_type='youtube_collect', external_account_id=account['id'], payload=dict(
         channel_id=account['platform_id'], youtube_video_id=video.id, purpose='original',
-        request_run=RUN, extraction_version='original-backfill2-20261122'))
+        request_run=request_run, extraction_version='original-backfill2-20261122' if request_run == RUN else POLICY))
     with catalog_runtime_session() as session:
         if verify_catalog_identity(session) != identity:
             raise ValueError('Catalog identity changed')
@@ -132,7 +132,7 @@ def apply_video(account, video, decision, identity):
         claimed = session.execute(text('''UPDATE worker_jobs SET status='running',attempt_count=attempt_count+1,
             lease_owner=:owner,lease_expires_at=clock_timestamp()+interval '10 minutes',finished_at=NULL,last_error=NULL
             WHERE id=:id AND status IN ('pending','retry') AND attempt_count<max_attempts
-            RETURNING *'''), {'id': job_id, 'owner': RUN+'-'+str(uuid4())}).mappings().one_or_none()
+            RETURNING *'''), {'id': job_id, 'owner': request_run+'-'+str(uuid4())}).mappings().one_or_none()
         if not claimed:
             return {'status': 'already_processed', 'job_id': job_id}
         # Enqueue/claim/persist commit together, so old unrelated workers never
@@ -154,7 +154,7 @@ def apply_video(account, video, decision, identity):
 
 
 async def main(args):
-    identity, accounts, linked = read_scope()
+    identity, accounts, linked = read_scope(include_disabled=args.include_disabled)
     if args.account:
         accounts = [a for a in accounts if a['id'] in args.account]
     channels = {a['platform_id'] for a in accounts}
@@ -214,7 +214,7 @@ async def main(args):
             it = get_catalog_session()
             session = next(it)
             try:
-                current_scope = scope(session, account['id'])
+                current_scope = scope(session, account['id'], include_disabled=args.include_disabled)
             finally:
                 it.close()
             results = []
@@ -255,12 +255,15 @@ async def main(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apply', action='store_true')
+    parser.add_argument('--include-disabled', action='store_true', help='Include disabled accounts in read-only audits')
     parser.add_argument('--direct-connect', action='store_true')
     parser.add_argument('--account', type=int, action='append')
     parser.add_argument('--budget', type=int, choices=range(1, 5001), default=3000)
     parser.add_argument('--max-pages', type=int, choices=range(1, 1001), default=400)
     parser.add_argument('--output', type=Path, default=ROOT/'outputs'/RUN)
     args = parser.parse_args()
+    if args.apply and args.include_disabled:
+        parser.error('--include-disabled is only available for read-only audits')
     try:
         asyncio.run(main(args))
     except Exception as exc:

@@ -7,16 +7,17 @@ from sqlalchemy import text
 from app.services.youtube_original import POLICY, decide
 
 
-def scope(session, account_id, *, lock=False):
+def scope(session, account_id, *, lock=False, include_disabled=False):
     owners = [dict(row) for row in session.execute(text('''
         SELECT a.id,a.entity_kind kind,ARRAY_REMOVE(ARRAY[a.name_native,a.name_ko,a.name_latin],NULL) ||
           ARRAY(SELECT al.alias FROM artist_aliases al WHERE al.artist_id=a.id ORDER BY al.id) aliases
         FROM artists a JOIN artist_external_accounts ae ON ae.artist_id=a.id
         JOIN external_accounts e ON e.id=ae.account_id
         WHERE ae.account_id=:account AND ae.relationship='owner' AND a.archived_at IS NULL
-          AND e.archived_at IS NULL AND e.collection_enabled AND e.platform='youtube'
+          AND e.archived_at IS NULL AND (e.collection_enabled OR :include_disabled) AND e.platform='youtube'
         ORDER BY a.id
-    ''' + (' FOR SHARE OF a,ae,e' if lock else '')), {'account': account_id}).mappings()]
+    ''' + (' FOR SHARE OF a,ae,e' if lock else '')),
+        {'account': account_id, 'include_disabled': include_disabled}).mappings()]
     if lock:
         session.execute(text('SELECT id FROM recording_artists WHERE artist_id=ANY(CAST(:artists AS integer[])) FOR SHARE'),
                         {'artists': [o['id'] for o in owners]}).all()

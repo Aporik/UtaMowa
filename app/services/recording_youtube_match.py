@@ -52,7 +52,7 @@ def title_matches(track, video, aliases):
     return False
 
 
-def choose(recording, videos):
+def choose(recording, videos, *, premiere_has_release_credits=False):
     if any(re.search(r'live\s*album|live\s+at\b|ライブ(?:アルバム|音源)|concert\s*recording',
                      album, re.I) for album in recording.get('albums', [])):
         return dict(status='unresolved',reason='live_release_requires_version_review')
@@ -68,7 +68,7 @@ def choose(recording, videos):
         official_song = bool(re.search(r'\bofficial\b|\boriginal\b|オリジナル', video['title'], re.I))
         distributed = 'Provided to YouTube by' in video.get('description', '')
         # Completed MV premieres may have liveStreamingDetails; singing archives do too.
-        if video.get('started_at') and not (mv or distributed or official_song):
+        if video.get('started_at') and not (mv or distributed or official_song or premiere_has_release_credits):
             continue
         seconds = video.get('duration_seconds')
         duration = (recording.get('duration_ms') or 0) / 1000

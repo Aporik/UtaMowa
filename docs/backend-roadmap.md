@@ -48,7 +48,7 @@
 - [ ] 오리지널 음악 분류: 미분류 음원 조사, 공식 영상 연결 보완, 분위기 근거 확대. [010](../specs/010-original-music-tags/tasks.md) T003, T005
 - [ ] 오리지널 곡 가사: 일괄 등록한 후보 608개 원문 검수, 직접 입력 파일 작성, 공개 권리 확인. 기존 가사 594개(녹음 647건)에 한글 독음·한국어 번역을 반영했고, 보류 원문 14개(녹음 15건)의 출처 확인과 음원 대조 검수가 남았다. [가사 반영 기록](records/data/original-lyrics-annotations-2026-11-26.md), [016](../specs/016-original-lyrics-review/tasks.md)
 - [ ] Spotify 아티스트 장르가 빈 계정(표시 대상 75개 중 67개) 보완 방법 결정. [015](../specs/015-artist-spotify-genres/tasks.md) T007
-- [ ] YouTube 오리지널: 미확정 후보·별도 유통 채널 검수(2026-11-22 공식 채널 138개 조사, 신규 녹음 40곡·영상 연결 14건 반영 후 잔여). [누락곡 보완 기록](records/data/youtube-original-backfill-2026-11-22.md), [012](../specs/012-youtube-original-daily/tasks.md)
+- [ ] YouTube 오리지널: 미확정 발매 버전 및 미등록 외부 게시 채널 확인. 2026-11-29 등록 채널 144개 조사 후 기존 음원 95건에 영상을 연결하고 새 녹음 6곡을 등록했다. [전 범위 검증 기록](records/data/youtube-original-catalog-audit-2026-11-29.md). 같은 날 Topic 배급 음원 1,071건을 연결했고, 미연결 곡이 적은 Topic 채널 열거와 佳鏡院 등 약 16명의 Topic 채널 검색이 남았다(`search.list` 한도 필요). [Topic 연결 기록](records/data/youtube-original-topic-2026-11-29.md), [012](../specs/012-youtube-original-daily/tasks.md)
 - [ ] HONK THE HORN·NUROJUNK 진행자 미확정 방송 3개 검토. [013](../specs/013-shared-member-catalog/tasks.md)
 - [ ] YouTube 커버 과거 수집의 전체 채널 순회 완료 여부 확인. [007](../specs/007-youtube-covers/tasks.md) T003
 - [ ] 실제 콘텐츠의 영상 재생 가능 여부와 이미지 품질 검수. fixture 성공은 외부 플랫폼 실재생 보증이 아니다.

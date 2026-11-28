@@ -29,7 +29,7 @@ def scope(recordings=None):
 
 def recording(**updates):
     return {**dict(id=9, version=2, title_native='New Song', duration_ms=180000,
-        official_video_id=None, aliases=['Artist'], channels={CHANNEL: 1}, albums=[]), **updates}
+        official_video_id=None, aliases=['Artist'], channels={CHANNEL: 1}, albums=[], artist_ids=[1]), **updates}
 
 
 @pytest.mark.parametrize('title', ['Artist「New Song」[Original]', '【オリジナル曲】Artist「New Song」'])
@@ -51,6 +51,48 @@ def test_description_can_establish_original_without_title_marker():
     result = decide(video(title='Artist「New Song」', description='オリジナル曲「New Song」\nVocal: Artist'), scope())
     assert result.status == 'new_original'
     assert decide(video(title='Artist「New Song」', description='原曲: オリジナル曲「New Song」\nVocal: Artist'), scope()).status == 'review_required'
+
+
+def release_video(**updates):
+    started_at = datetime.now(UTC) - timedelta(days=1)
+    return video(**{
+        'title': 'Artist - New Song / Label', 'description': 'Artist「New Song」\nLyrics, Music & Arrangement: Writer',
+        'started_at': started_at, 'ended_at': started_at + timedelta(minutes=4), **updates,
+    })
+
+
+def test_release_credits_link_markerless_premiere_or_create_new_recording():
+    sample = release_video()
+    result = decide(sample, scope([recording()]))
+    assert result.status == 'link_recording' and result.recording_id == 9
+    assert result.reason == 'description_release_credits'
+    result = decide(release_video(description='Artist『New Song』\n作詞：Writer\n作曲：Composer'), scope())
+    assert result.status == 'new_original' and result.artist_ids == [1] and result.title == 'New Song'
+
+
+@pytest.mark.parametrize(('update', 'status'), [
+    ({'duration_seconds': 179}, 'not_eligible'),
+    ({'title': 'Artist - New Song 歌ってみた'}, 'not_eligible'),
+    ({'title': 'Artist - New Song cover'}, 'not_eligible'),
+    ({'title': 'Artist - New Song live stream'}, 'not_eligible'),
+    ({'description': 'Artist「Different Song」\nLyrics & Music: Writer'}, 'not_eligible'),
+    ({'description': 'Artist「New Song」\nLyrics: Writer\nArrangement: Artist'}, 'not_eligible'),
+    ({'description': 'Artist「New Song」\nLyrics & Music: Writer\n#cover'}, 'review_required'),
+    ({'description': 'Artist「New Song」\nLyrics & Music: Writer\n原曲: Other Artist'}, 'review_required'),
+    ({'description': 'Guest「New Song」\nLyrics & Music: Writer'}, 'review_required'),
+])
+def test_release_credits_respect_full_song_and_identity_rules(update, status):
+    assert decide(release_video(**update), scope([recording()])).status == status
+
+
+def test_release_credits_preserve_existing_recording_and_other_vocal_credit():
+    assert decide(release_video(), scope([recording(duration_ms=300000)])).reason == 'existing_release_requires_review'
+    assert decide(release_video(), scope([recording(official_video_id='otherVideo1')])).reason == 'existing_official_video_preserved'
+    guest = release_video(title='Artist - New Song (with Guest)',
+                          description='Artist「New Song (with Guest)」\nLyrics & Music: Writer')
+    assert decide(guest, scope([recording()])).reason == 'existing_release_requires_review'
+    sample = release_video(description='Artist「New Song」\nLyrics & Music: Writer\nVocal: Other Singer')
+    assert decide(sample, scope()).reason == 'unresolved_vocal_credit'
 
 
 @pytest.mark.parametrize('title', ['【オリジナルMV】Song / Artist', 'Song / Artist [Original MV]'])
@@ -96,13 +138,14 @@ def test_existing_manual_link_and_ambiguous_releases_are_preserved():
     assert decide(video(), scope() | {'owners': []}).reason == 'registered_owner_required'
 
 
-def test_daily_poll_sends_markerless_upload_to_original_review_without_changing_cover(monkeypatch):
+@pytest.mark.parametrize('original', [video(title='New Song / Artist'), release_video()])
+def test_daily_poll_sends_markerless_upload_to_original_review_without_changing_cover(monkeypatch, original):
     from app.repositories import youtube_collection as repository
     monkeypatch.setattr(repository, 'poll_state', lambda *_: {'provider_state': {}, 'last_polled_at': None})
     async def db_call(fn, *args):
         return fn(None, *args)
     monkeypatch.setattr(service, 'client', lambda: SimpleNamespace(recent=AsyncMock(return_value=(
-        'uploads', [video(title='New Song / Artist'), video(id='abcdefghij0', title='Song cover')], False))))
+        'uploads', [original, video(id='abcdefghij0', title='Song cover')], False))))
     monkeypatch.setattr(music_jobs, 'db_call', db_call)
     result = asyncio.run(service.collect_poll(SimpleNamespace(external_account_id=1),
         SimpleNamespace(backfill_video_ids=[], channel_id=CHANNEL)))

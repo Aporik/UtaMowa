@@ -11,6 +11,8 @@
 
 화면 FR-007~010·T009~011은 [추가 화면 작업](ui.md)에 연결한다.
 - [x] T012 사용자 요청 범위의 과거 채널 조사·명시적 반영·감사 재조회. [실제 결과](../../docs/records/data/youtube-original-backfill-2026-11-22.md): 138채널, 신규 40곡·기존 영상 연결 14건. 모든 보류 후보의 오리지널 확정 완료를 뜻하지 않는다.
+- [x] T013 FR-011·SC-004 설명의 발매 크레딧 판정과 완료 프리미어 매칭을 구현하고 운영 RIM 3곡의 기존 녹음 연결 및 조회를 확인했다. [검증 기록](../../docs/records/data/youtube-original-release-credits-2026-11-29.md)
+- [x] T014 FR-011 등록 아티스트의 공식 채널 전체를 재검사하고 확인된 영상 연결·신규 녹음을 운영에 반영했다. [144개 채널 검증](../../docs/records/data/youtube-original-catalog-audit-2026-11-29.md)
 
 ## 2026-11-22 검증
 

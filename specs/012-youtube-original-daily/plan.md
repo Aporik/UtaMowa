@@ -9,3 +9,5 @@ services.youtube_original은 Pydantic 판정 모델과 순수 규칙, 기존 rec
 YOUTUBE_POLL_INTERVAL_SECONDS=86400을 공유하며 runtime/agent guard는 바꾸지 않는다. 최초 기준선 이전 과거 수집과 근거 부족 후보의 재검토는 후속이다. 새 purpose를 구버전 collect worker가 해석하지 못하므로 poll·collect worker 모두 업데이트한 뒤 일일 처리를 활성화한다.
 
 tests/test_youtube_original.py에서 키워드 유무·설명 근거·정확한 가창·미등록 협업·버전/예약/공개 상태·후보 전달·댓글/모델 미호출을 검사한다. PostgreSQL fixture는 생성/연결·감사/조회·재실행·기존 분류·소유 변경·기준선 보존을 검사한다. 기존 YouTube/Spotify/작업 키·매칭 회귀도 실행하며 실제 provider 호출은 테스트에서 하지 않는다.
+
+2026-11-29 설명 크레딧 판정은 3분 이상 영상의 설명 첫 20줄에서 명의와 인용 곡명에 이어지는 작사·작곡 필드를 확인한다. 등록 채널 명의와 영상 제목을 대조해 일치하면 완료 프리미어를 기존 음원 매칭에 넘긴다. 기존 녹음이 확인되지 않으면 명의와 제목을 새 녹음에 쓰며, 같은 제목의 발매와 충돌하면 검토로 남긴다. 과거 영상은 최신 YouTube 메타데이터 확인과 기존 감사 저장 경로를 사용한다.
