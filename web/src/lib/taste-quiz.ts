@@ -1,10 +1,12 @@
 // Taste-type test: questions, scoring and type copy. Axis order matches the backend type code:
 // energy (C 잔잔한 / U 신나는), mood (B 밝은 / M 애절한), origin (A 애니·보카로 / J J-POP),
 // sound (R 생악기 / E 전자음). Negative weights lean to the first pole.
+// `hikigatari` is a preference outside the type code (-: backing tracks, +: 弾き語り streams); it only
+// reweights which singers match.
 import type { AxisScores } from '@/api/quiz'
 
 export type Axis = keyof AxisScores
-type Weights = Partial<Record<Axis, number>>
+type Weights = Partial<Record<Axis | 'hikigatari', number>>
 export interface TasteOption {
   label: string
   weights: Weights
@@ -134,6 +136,15 @@ export const QUESTIONS: TasteQuestion[] = [
       { label: '요즘 빠져 있는 J-POP 신곡', weights: { origin: 2 } },
     ],
   },
+  {
+    prompt: 'VTuber가 기타나 피아노를 직접 치면서 부르는 히키가타리(弾き語り) 방송은?',
+    options: [
+      { label: '제일 좋아요. 연주 소리까지 듣고 싶어요', weights: { hikigatari: 2, sound: -1 } },
+      { label: '가끔 있으면 좋아요', weights: { hikigatari: 1 } },
+      { label: '상관없어요. 노래만 좋으면 돼요', weights: {} },
+      { label: '반주 음원에 맞춰 부르는 게 더 좋아요', weights: { hikigatari: -2 } },
+    ],
+  },
 ]
 
 /** Axis scores in [-1, 1]: answer weights divided by the largest total the answers could reach. */
@@ -152,6 +163,18 @@ export function scoreAnswers(answers: (number | null)[]): AxisScores {
     scores[axis] = Math.max(-1, Math.min(1, value))
   }
   return scores
+}
+
+/** Hikigatari preference in [-1, 1] (0 when unanswered or indifferent). */
+export function scoreHikigatari(answers: (number | null)[]) {
+  let score = 0
+  let reach = 0
+  QUESTIONS.forEach((question, index) => {
+    reach += Math.max(...question.options.map((o) => Math.abs(o.weights.hikigatari ?? 0)))
+    const choice = answers[index]
+    if (choice != null) score += question.options[choice]?.weights.hikigatari ?? 0
+  })
+  return reach ? Math.max(-1, Math.min(1, score / reach)) : 0
 }
 
 export function typeCode(scores: AxisScores) {

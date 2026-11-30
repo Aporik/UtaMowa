@@ -8,5 +8,7 @@
   1. `scripts/export_utawaku_tag_batches.py` — 태그가 없는 곡을 가창 수 순으로 `outputs/utawaku-tagging/batch_NN.jsonl`에 나눈다(DB 읽기 전용).
   2. 에이전트가 [태깅 지침](tagging-guide.md)대로 `batch_NN.result.jsonl`을 쓴다.
   3. `scripts/merge_utawaku_tag_batches.py` — 순서·값·개수·충돌을 검증하고 목록에 합친다(`--dry-run`, `--fix`, `--replace`).
-- 화면: `web/src/pages/RecommendPage.vue`(장르로 추천·곡으로 추천 탭, 소속사), `web/src/components/RecommendTagPicker.vue`(API의 그룹 목록대로 줄을 그린다), `web/src/api/recommend.ts`. 라우트 `/recommend`, 주 메뉴 "추천".
+- 화면은 `web/src/pages/RecommendPage.vue`에서 기록·소속사·추천 방식과 결과를 배치하고 `web/src/components/RecommendTagPicker.vue`에서 API 그룹별 선택지를 표시한다. 추천 근거와 분류 출처는 기본 접힘 상태의 `details`로 제공한다. 라우트는 `/recommend`, 주 메뉴는 "추천"이다. [화면 설계](../../web/docs/design-plan.md#아티스트-추천)
 - 테스트: `tests/test_utawaku_recommend.py`(fixture, 실제 DB 없음).
+- 추천 화면의 색상과 조작 반응은 `web/src/style.css`의 `.recommend-page` 범위에서 적용한다. 선택 색상은 기존 `aria-pressed`·`aria-selected` 상태를 사용한다.
+- 우타와꾸 카드의 곡 링크는 기존 `/search`에 원제 `q`, 정확한 곡 식별자 `song_key=song:<id>`, 초기 가창자 필터 `artist_ids`를 전달한다.

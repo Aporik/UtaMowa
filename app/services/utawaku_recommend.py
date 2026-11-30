@@ -7,7 +7,8 @@ Two inputs, usable together:
 - ``tags``: genre/sound/energy/emotion tags from ``utawaku_song_tags.json``. Within a group any
   selected tag matches (OR); across groups a song weighs the share of selected groups it matches
   (all groups → 1, one of two → 0.5). Each singer gets the smoothed share of their tagged
-  performances weighted this way.
+  performances weighted this way. ``hikigatari`` (group 'perform') is not a song tag: it matches a
+  performance in a stream whose title says 弾き語り, so it is counted per (singer, song).
 
 Reads only; aggregates are cached for a few minutes. Tags are an unreviewed estimate list
 (see the file's ``source``), not verified classification.
@@ -17,12 +18,15 @@ from functools import lru_cache
 import logging
 import math
 from pathlib import Path
+import re
 import time
 from threading import Lock
 
 from app.repositories import utawaku_recommend as repository
 from app.services.cover_song_match import build_title_index, match_title, norm
-from app.schemas.utawaku_recommend import CoverTitleTagCatalog, GROUP_LABELS, TAGS, UtawakuSongTagCatalog
+from app.repositories.utawaku_recommend import HIKIGATARI_PATTERN
+from app.schemas.utawaku_recommend import (ALL_TAGS, CoverTitleTagCatalog, GROUP_LABELS, PERFORM_TAGS, TAGS,
+                                           UtawakuSongTagCatalog)
 
 TAGS_FILE = Path(__file__).resolve().parents[1] / 'resources/classification/utawaku_song_tags.json'
 # Optional: covers of songs missing from the song master, identified and tagged from their titles.
@@ -37,6 +41,10 @@ FEATURE_MIN_SHARE = 0.05
 FEATURE_MIN_COUNT = 3  # records with the tag; keeps 1-2 covers of a rare tag from becoming a feature
 FEATURE_MAX = 3
 VERSATILITY_PRIOR = 100  # tagged performances needed before the index is trusted at half weight
+# Badge: at least this share of a singer's identified records are 弾き語り (overall ~11% on 2026-11-30,
+# so 0.2 is about 1.8x; 12 of 99 utawaku candidates), with at least min_count // 3 such records.
+HIKIGATARI_MIN_SHARE = 0.2
+HIKIGATARI_RE = re.compile(HIKIGATARI_PATTERN, re.IGNORECASE)
 logger = logging.getLogger(__name__)
 _cache: dict[str, tuple[float, dict]] = {}
 _lock = Lock()
@@ -76,12 +84,15 @@ def tag_catalog():
 def build_index(count_rows, song_rows, tag_items, min_count=MIN_SINGER_PERFORMANCES, source='utawaku'):
     """Group (singer, song, count) rows; attach tags only when the stored title still matches."""
     singers: dict[int, dict] = {}
-    song_perf, song_singers = Counter(), Counter()
+    song_perf, song_singers, song_hiki = Counter(), Counter(), Counter()
     for row in count_rows:
         singer = singers.setdefault(row['artist_id'], dict(
             artist_id=row['artist_id'], name=row['name'], name_ko=row['name_ko'], agency=row['agency'],
-            counts={}))
+            counts={}, hiki={}))
         singer['counts'][row['song_id']] = singer['counts'].get(row['song_id'], 0) + row['n']
+        if row.get('hiki'):
+            singer['hiki'][row['song_id']] = singer['hiki'].get(row['song_id'], 0) + row['hiki']
+            song_hiki[row['song_id']] += row['hiki']
         song_perf[row['song_id']] += row['n']
         song_singers[row['song_id']] += 1
     songs = {}
@@ -91,9 +102,11 @@ def build_index(count_rows, song_rows, tag_items, min_count=MIN_SINGER_PERFORMAN
         if tagged and not tags and tagged[1]:
             logger.warning('Utawaku tag skipped: song %s title changed', row['song_id'])
         songs[row['song_id']] = dict(row, performance_count=song_perf[row['song_id']],
-                                     singer_count=song_singers[row['song_id']], tags=tags)
+                                     singer_count=song_singers[row['song_id']], tags=tags,
+                                     hikigatari_count=song_hiki[row['song_id']])
     for singer in singers.values():
         singer['total'] = sum(singer['counts'].values())
+        singer['hiki_total'] = sum(singer['hiki'].values())
     index = dict(singers=singers, songs=songs, min_count=min_count, source=source)
     index['profiles'] = build_profiles(index)
     return index
@@ -144,7 +157,11 @@ def build_profiles(index):
                     and share / base[tag] >= FEATURE_LIFT):
                 features.append(dict(value=tag, label=label, share=round(share, 4), lift=round(share / base[tag], 2)))
         features.sort(key=lambda item: -item['lift'])
+        hiki_share = singer['hiki_total'] / singer['total'] if singer['total'] else 0
         profiles[singer['artist_id']] = dict(
+            hikigatari=(hiki_share >= HIKIGATARI_MIN_SHARE
+                        and singer['hiki_total'] >= max(FEATURE_MIN_COUNT, index['min_count'] // 3)),
+            hikigatari_share=round(hiki_share, 4), hikigatari_performances=singer['hiki_total'],
             tagged_performances=tagged,
             feature_tags=features[:FEATURE_MAX],
             balanced=not features,
@@ -178,7 +195,7 @@ def cover_count_rows(cover_rows, song_names, title_tags=None, song_tags=None):
         singers.setdefault(row['cover_id'], set()).update(
             name for name in (row['name'], row.get('name_ko'), row.get('name_latin'), *(row.get('aliases') or ()))
             if name and len(name) >= 2)
-    resolved, pseudo, pseudo_keys, counts, info = {}, {}, {}, {}, {}
+    resolved, pseudo, pseudo_keys, counts, hiki, info = {}, {}, {}, {}, Counter(), {}
     matched = tagged_by_title = 0
     for row in cover_rows:
         cover_id = row['cover_id']
@@ -200,8 +217,9 @@ def cover_count_rows(cover_rows, song_names, title_tags=None, song_tags=None):
         if song_id:
             key = (row['artist_id'], song_id)
             counts[key] = counts.get(key, 0) + 1
+            hiki[key] += bool(HIKIGATARI_RE.search(row['title'] or ''))
     rows = [dict(artist_id=aid, name=info[aid]['name'], name_ko=info[aid]['name_ko'], agency=info[aid]['agency'],
-                 song_id=sid, n=n) for (aid, sid), n in counts.items()]
+                 song_id=sid, n=n, hiki=hiki[(aid, sid)]) for (aid, sid), n in counts.items()]
     return rows, pseudo, dict(covers=len(resolved), matched_covers=matched, title_tagged_covers=tagged_by_title)
 
 
@@ -252,7 +270,9 @@ def options(index):
     return dict(
         groups=[dict(value=value, label=label) for value, label in GROUP_LABELS.items()],
         tags=[dict(value=value, label=label, group=group, song_count=tag_counts[value])
-              for value, (group, label) in TAGS.items()],
+              for value, (group, label) in TAGS.items()]
+        + [dict(value='hikigatari', label=PERFORM_TAGS['hikigatari'][1], group='perform',
+                song_count=sum(1 for song in index['songs'].values() if song.get('hikigatari_count')))],
         tag_source=index['tag_source'],
         tagged_song_count=sum(1 for song in index['songs'].values() if song['tags']),
         agencies=agencies,
@@ -263,23 +283,24 @@ def options(index):
 
 
 def _selected_groups(tags):
+    """(selected song tag groups, whether hikigatari is selected)."""
     groups: dict[str, set[str]] = {}
     for tag in tags:
-        groups.setdefault(TAGS[tag][0], set()).add(tag)
-    return list(groups.values())
+        groups.setdefault(ALL_TAGS[tag][0], set()).add(tag)
+    return [group for name, group in groups.items() if name != 'perform'], 'perform' in groups
 
 
-def _tag_weight(song_tags, groups):
-    """Share of selected groups the song matches; OR inside a group."""
+def _matches(song_tags, groups):
+    """Number of selected song tag groups the song matches; OR inside a group."""
     tags = set(song_tags)
-    return sum(1 for group in groups if group & tags) / len(groups)
+    return sum(1 for group in groups if group & tags)
 
 
 def song_page(index, *, q='', tags=(), offset=0, limit=24):
     needle = q.strip().casefold()
-    groups = _selected_groups(tags)
+    groups, hiki = _selected_groups(tags)
     items = [song for song in index['songs'].values()
-             if (not groups or _tag_weight(song['tags'], groups) == 1)
+             if _matches(song['tags'], groups) == len(groups) and (not hiki or song.get('hikigatari_count'))
              and (not needle or needle in ' '.join(filter(None, (song['title'], song['title_ko'],
                                                                  song['artist_name']))).casefold())]
     items.sort(key=lambda song: (-song['performance_count'], song['song_id']))
@@ -303,17 +324,28 @@ def _song_scores(singers, songs, song_ids):
 
 
 def _tag_scores(singers, songs, tags):
-    groups = _selected_groups(tags)
-    if not groups:
+    """Per performance: share of selected groups matched. Hikigatari is matched by the stream, so a
+    song weighs differently per singer. With only hikigatari selected every identified song counts."""
+    groups, hiki = _selected_groups(tags)
+    size = len(groups) + hiki
+    if not size:
         return {}, {}
-    song_weight = {sid: _tag_weight(song['tags'], groups) for sid, song in songs.items() if song['tags']}
-    totals = {s['artist_id']: sum(n for sid, n in s['counts'].items() if sid in song_weight) for s in singers}
-    matched = {s['artist_id']: sum(n * song_weight[sid] for sid, n in s['counts'].items() if sid in song_weight)
-               for s in singers}
+    song_hits = {sid: _matches(song['tags'], groups) for sid, song in songs.items() if song['tags'] or not groups}
+    totals, matched, weights = {}, {}, {}
+    for singer in singers:
+        aid, total, hit, weight = singer['artist_id'], 0, 0.0, {}
+        for sid, n in singer['counts'].items():
+            if sid not in song_hits:
+                continue
+            value = n * song_hits[sid] + (singer['hiki'].get(sid, 0) if hiki else 0)
+            total += n
+            hit += value / size
+            if value:
+                weight[sid] = value / (n * size)
+        totals[aid], matched[aid], weights[aid] = total, hit, weight
     base = (sum(matched.values()) / sum(totals.values())) if sum(totals.values()) else 0
     shares = {aid: (matched[aid] + TAG_PRIOR * base) / (totals[aid] + TAG_PRIOR) for aid in totals}
     top = max(shares.values(), default=0) or 1
-    weights = {s['artist_id']: {sid: w for sid, w in song_weight.items() if w > 0} for s in singers}
     return {aid: share / top for aid, share in shares.items()}, weights
 
 
@@ -337,6 +369,8 @@ def recommend(index, *, song_ids=(), tags=(), agency='all', limit=12, mode='spec
         parts.append(_versatility_scores(singers, index['profiles'], standalone=not parts))
     if not parts:
         return dict(items=[], candidate_count=len(singers))
+    groups, hiki = _selected_groups(tags)
+    picked = set(song_ids)
     items = []
     for singer in singers:
         aid = singer['artist_id']
@@ -346,13 +380,22 @@ def recommend(index, *, song_ids=(), tags=(), agency='all', limit=12, mode='spec
                 relevant[sid] = max(relevant.get(sid, 0), weight)
         uses = sorted(((sid, n) for sid, n in singer['counts'].items() if relevant.get(sid)),
                       key=lambda pair: (-pair[1] * relevant[pair[0]], pair[0]))
-        matched = sum(n for _, n in uses)
+
+        def matching(sid, n):
+            # A song that matches only through hikigatari counts only its 弾き語り performances.
+            if not hiki or sid in picked or _matches(songs[sid]['tags'], groups):
+                return n
+            return singer['hiki'].get(sid, 0)
+
+        matched = sum(matching(sid, n) for sid, n in uses)
         if not matched:
             continue
         profile_data = index['profiles'].get(aid, {})
         items.append(dict(
             feature_tags=profile_data.get('feature_tags', []), balanced=profile_data.get('balanced', False),
-            versatility=profile_data.get('versatility'),
+            versatility=profile_data.get('versatility'), hikigatari=profile_data.get('hikigatari', False),
+            hikigatari_share=profile_data.get('hikigatari_share', 0),
+            hikigatari_performances=profile_data.get('hikigatari_performances', 0),
             artist_id=aid, name=singer['name'], name_ko=singer['name_ko'], agency=singer['agency'],
             score=round(sum(scores[aid] for scores, _ in parts) / len(parts), 4),
             total_performances=singer['total'], matched_performances=matched,

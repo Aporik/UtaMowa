@@ -1,9 +1,23 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ArrowLeft, Play, RotateCcw, Sparkles } from '@lucide/vue'
-import { tasteResult, type QuizClip, type TasteResult, type TasteSong } from '@/api/quiz'
+import { ArrowLeft, ArrowUpRight, Guitar, Play, RotateCcw, Sparkles } from '@lucide/vue'
+import {
+  tasteResult,
+  type QuizClip,
+  type TasteArtistMatch,
+  type TasteResult,
+  type TasteSong,
+} from '@/api/quiz'
 import { displayName } from '@/lib/display-name'
-import { AXES, AXIS_LABELS, QUESTIONS, scoreAnswers, typeCode, TYPES } from '@/lib/taste-quiz'
+import {
+  AXES,
+  AXIS_LABELS,
+  QUESTIONS,
+  scoreAnswers,
+  scoreHikigatari,
+  typeCode,
+  TYPES,
+} from '@/lib/taste-quiz'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -41,6 +55,16 @@ const index = computed(() => state.value.answers.findIndex((answer) => answer ==
 const finished = computed(() => state.value.started && index.value === -1)
 const question = computed(() => (index.value >= 0 ? QUESTIONS[index.value] : null))
 const scores = computed(() => scoreAnswers(state.value.answers))
+const hikigatari = computed(() => scoreHikigatari(state.value.answers))
+const hikigatariLabel = computed(() =>
+  hikigatari.value >= 0.75
+    ? '히키가타리를 정말 좋아해요'
+    : hikigatari.value > 0
+      ? '히키가타리도 좋아해요'
+      : hikigatari.value < 0
+        ? '반주 음원 노래를 더 좋아해요'
+        : '',
+)
 const code = computed(() => typeCode(scores.value))
 const type = computed(() => TYPES[code.value])
 
@@ -68,7 +92,7 @@ async function fetchResult() {
   error.value = ''
   result.value = null
   try {
-    result.value = await tasteResult(scores.value, controller.signal)
+    result.value = await tasteResult(scores.value, hikigatari.value, controller.signal)
   } catch (e) {
     if (!controller.signal.aborted)
       error.value = e instanceof Error ? e.message : '결과를 불러오지 못했어요.'
@@ -82,11 +106,21 @@ const clip = ref<QuizClipTarget | null>(null)
 function play(song: TasteSong, source: QuizClip) {
   clip.value = {
     title: song.title_ko || song.title,
-    subtitle: `${displayName(source.artist_name ?? '', source.artist_name_ko)} · 원곡 ${song.original_artist ?? '미상'}`,
+    subtitle: [
+      displayName(source.artist_name ?? '', source.artist_name_ko),
+      source.hikigatari ? '弾き語り' : '',
+      `원곡 ${song.original_artist ?? '미상'}`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
     archiveId: source.archive_id,
     videoId: source.video_id,
     start: source.start_seconds,
   }
+}
+// Up to three songs; an older cached response may only carry `song`.
+function artistSongs(artist: TasteArtistMatch) {
+  return artist.songs?.length ? artist.songs : artist.song ? [artist.song] : []
 }
 function percent(value: number) {
   return `${Math.round(value * 100)}%`
@@ -115,6 +149,10 @@ function letterClass(songCode: string, position: number) {
         <strong>{{ AXIS_LABELS[axis].name }}</strong>
         {{ AXIS_LABELS[axis].poles[0] }} ({{ AXIS_LABELS[axis].letters[0] }}) ↔
         {{ AXIS_LABELS[axis].poles[1] }} ({{ AXIS_LABELS[axis].letters[1] }})
+      </li>
+      <li>
+        <strong>보너스</strong>
+        히키가타리 취향은 닮은 VTuber를 고를 때 반영해요
       </li>
     </ul>
     <Button size="lg" @click="restart">
@@ -162,18 +200,68 @@ function letterClass(songCode: string, position: number) {
       <h2 class="quiz-type-code">{{ code }}</h2>
       <p class="quiz-type-name">{{ type?.name }}</p>
       <p class="quiz-type-description">{{ type?.description }}</p>
+      <p class="quiz-axis-caption">네 글자의 뜻</p>
       <dl class="quiz-axis-bars">
         <div v-for="axis in AXES" :key="axis" class="quiz-axis-bar">
           <dt>{{ AXIS_LABELS[axis].name }}</dt>
           <dd>
-            <span :class="{ active: scores[axis] < 0 }">{{ AXIS_LABELS[axis].poles[0] }}</span>
+            <span class="quiz-axis-pole" :class="{ active: scores[axis] < 0 }">
+              <Badge
+                as="span"
+                :variant="scores[axis] < 0 ? 'default' : 'outline'"
+                class="quiz-axis-letter"
+              >
+                {{ AXIS_LABELS[axis].letters[0] }}
+              </Badge>
+              {{ AXIS_LABELS[axis].poles[0] }}
+              <span v-if="scores[axis] < 0" class="sr-only">내 유형</span>
+            </span>
             <span class="quiz-axis-track" aria-hidden="true">
               <span class="quiz-axis-dot" :style="{ left: barPosition(scores[axis]) }" />
             </span>
-            <span :class="{ active: scores[axis] >= 0 }">{{ AXIS_LABELS[axis].poles[1] }}</span>
+            <span class="quiz-axis-pole" :class="{ active: scores[axis] >= 0 }">
+              <Badge
+                as="span"
+                :variant="scores[axis] >= 0 ? 'default' : 'outline'"
+                class="quiz-axis-letter"
+              >
+                {{ AXIS_LABELS[axis].letters[1] }}
+              </Badge>
+              {{ AXIS_LABELS[axis].poles[1] }}
+              <span v-if="scores[axis] >= 0" class="sr-only">내 유형</span>
+            </span>
           </dd>
         </div>
       </dl>
+      <p v-if="hikigatariLabel" class="quiz-hikigatari">
+        <Guitar aria-hidden="true" />
+        {{ hikigatariLabel }}
+      </p>
+      <details class="quiz-method">
+        <summary>결과는 어떻게 나오나요?</summary>
+        <ul>
+          <li>
+            <strong>내 유형</strong>
+            · 이 테스트를 위해 만든 문항의 답변마다 미리 정한 점수를 더해요. 각 축에서 더 가까운
+            쪽의 글자를 고르고, 점수가 정확히 가운데면 오른쪽 글자를 써요.
+          </li>
+          <li>
+            <strong>VTuber와 대표곡</strong>
+            · 우타와꾸 방송의 세트리스트에서 누가 어떤 곡을 얼마나 불렀는지 집계해요. 추천 화면과
+            같은 곡 태그로 가창 경향을 비교해 VTuber를 고르고, 유형 대표곡은 내 네 글자 중 세 글자
+            이상이 일치하는 곡에서 골라요. 곡 태그는 AI로 추정해 붙였고 아직 검수 전이에요.
+          </li>
+          <li>
+            <strong>히키가타리</strong>
+            · 방송 제목에 弾き語り 표기가 있는 비율을 VTuber 추천에 반영해요. ‘제일 좋아요’를 고르면
+            사운드 점수도 생악기 쪽으로 기울어요.
+          </li>
+        </ul>
+        <p v-if="result">
+          이번 결과는 태그된 곡 {{ result.analyzed_songs.toLocaleString('ko-KR') }}곡과 VTuber
+          {{ result.analyzed_artists.toLocaleString('ko-KR') }}명의 가창 경향을 바탕으로 했어요.
+        </p>
+      </details>
     </article>
 
     <ResourceState
@@ -202,21 +290,40 @@ function letterClass(songCode: string, position: number) {
                 <p v-if="artist.agency" class="quiz-muted">{{ artist.agency }}</p>
               </div>
             </div>
-            <div v-if="artist.song" class="quiz-match-song">
-              <div class="min-w-0">
-                <p class="quiz-muted">대표곡</p>
-                <p class="quiz-song-title">{{ artist.song.title_ko || artist.song.title }}</p>
-                <p class="quiz-muted">{{ artist.song.original_artist }}</p>
-              </div>
-              <Button
-                v-if="artist.song.clip"
-                size="icon"
-                variant="outline"
-                :aria-label="`${artist.song.title} 듣기`"
-                @click="play(artist.song, artist.song.clip)"
+            <div class="quiz-feature-tags">
+              <Badge
+                v-if="artist.hikigatari"
+                :title="`곡을 찾은 가창의 ${percent(artist.hikigatari_share)}가 弾き語り 방송이에요`"
               >
-                <Play />
-              </Button>
+                <Guitar data-icon="inline-start" />
+                히키가타리
+              </Badge>
+              <Badge v-for="tag in artist.feature_tags" :key="tag" variant="secondary">
+                {{ tag }}
+              </Badge>
+              <span v-if="!artist.feature_tags.length && !artist.hikigatari" class="quiz-muted">
+                여러 장르를 고르게 불러요
+              </span>
+            </div>
+            <div v-if="artistSongs(artist).length" class="quiz-match-songs">
+              <p class="quiz-muted">대표곡</p>
+              <ol>
+                <li v-for="song in artistSongs(artist)" :key="song.song_id" class="quiz-match-song">
+                  <div class="min-w-0">
+                    <p class="quiz-song-title">{{ song.title_ko || song.title }}</p>
+                    <p class="quiz-muted">{{ song.original_artist }}</p>
+                  </div>
+                  <Button
+                    v-if="song.clip"
+                    size="icon"
+                    variant="outline"
+                    :aria-label="`${displayName(artist.name, artist.name_ko)}의 ${song.title} 듣기`"
+                    @click="play(song, song.clip)"
+                  >
+                    <Play />
+                  </Button>
+                </li>
+              </ol>
             </div>
           </article>
         </div>
@@ -251,11 +358,12 @@ function letterClass(songCode: string, position: number) {
             </Button>
           </li>
         </ol>
-        <p class="quiz-note">
-          재미로 보는 결과예요. 우타와꾸에서 많이 불린 {{ result.analyzed_songs }}곡에 4축 유형을
-          편집자가 붙이고, 그 곡을 혼자 부른 기록이 충분한 VTuber {{ result.analyzed_artists }}명의
-          선곡 경향을 다른 VTuber와 비교했어요. 곡 유형은 공식 장르 분류가 아니에요.
-        </p>
+        <Button as-child variant="outline" class="mb-6">
+          <RouterLink to="/recommend">
+            추천 화면에서 태그로 더 찾아보기
+            <ArrowUpRight data-icon="inline-end" />
+          </RouterLink>
+        </Button>
       </template>
     </ResourceState>
 

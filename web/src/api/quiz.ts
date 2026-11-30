@@ -16,6 +16,8 @@ export interface QuizClip {
   artist_id: number
   artist_name: string | null
   artist_name_ko: string | null
+  /** The stream title says 弾き語り */
+  hikigatari: boolean
 }
 export interface AxisScores {
   energy: number
@@ -38,11 +40,20 @@ export interface TasteArtistMatch extends QuizArtist {
   similarity: number
   profile: AxisScores
   labeled_performances: number
+  /** Feature tags from the recommendation (labels), e.g. '보카로' */
+  feature_tags: string[]
+  /** Hikigatari badge from the recommendation */
+  hikigatari: boolean
+  hikigatari_share: number
+  /** First of `songs` */
   song: TasteSong | null
+  /** Up to 3 representative songs, ones with a public archive of this singer first */
+  songs: TasteSong[]
 }
 export interface TasteResult {
   type_code: string
   scores: AxisScores
+  hikigatari: number
   artists: TasteArtistMatch[]
   songs: TasteSong[]
   analyzed_artists: number
@@ -55,6 +66,10 @@ export interface SingerQuestion {
   video_id: string
   start_seconds: number
   end_seconds: number | null
+  clip_start_seconds?: number | null
+  playback_end_seconds?: number | null
+  /** Listening time before answering (120/60/30 s by difficulty, shorter for short songs) */
+  listen_seconds?: number | null
   broadcast_at: string | null
   song: { id: number; title: string; title_ko: string | null; original_artist: string | null }
   choices: QuizArtist[]
@@ -72,10 +87,11 @@ export interface SingerPool {
 
 const mockError = () => new ApiError(503, '목업 모드에서는 퀴즈 데이터를 불러오지 않아요.')
 
-export function tasteResult(scores: AxisScores, signal?: AbortSignal) {
+/** `hikigatari`: preference for 弾き語り streams in [-1, 1]; it only reweights the singer ranking. */
+export function tasteResult(scores: AxisScores, hikigatari: number, signal?: AbortSignal) {
   if (isMock) return Promise.reject(mockError())
   const params = new URLSearchParams(
-    Object.entries(scores).map(([key, value]) => [key, value.toFixed(3)]),
+    Object.entries({ ...scores, hikigatari }).map(([key, value]) => [key, value.toFixed(3)]),
   )
   return request<TasteResult>(`/api/quiz/taste/result?${params}`, signal)
 }

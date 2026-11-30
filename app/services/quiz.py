@@ -1,28 +1,47 @@
 """Quiz logic: taste-type matching and listening-quiz rounds. Reads only; no writes or provider calls.
 
-Taste profiles use the editorial axis list in ``app/resources/quiz/taste_song_axes.json`` (quiz only,
-separate from the published music tags). An artist's profile is how far their solo setlist leans
-toward each pole compared with the other analysed artists, so a population that sings mostly
-ballads does not make every artist look "calm".
+Taste profiles reuse the utawaku recommendation index (``app/services/utawaku_recommend.py``): the
+same performance counts, eligible singers and song tags (``utawaku_song_tags.json``, an unreviewed
+estimate list). Each song's tags are folded into four quiz axes. An artist's profile is how far
+their repertoire leans toward each pole compared with the other eligible artists, so a population
+that sings mostly ballads does not make every artist look "calm".
 """
 from collections import defaultdict
-from functools import lru_cache
 import logging
 import math
-from pathlib import Path
 import random
 from threading import Lock
 import time
 
 from app.repositories import quiz as repository
-from app.schemas.quiz import AXES, TasteAxesCatalog
+from app.schemas.quiz import AXES
+from app.services import utawaku_recommend
 
-CATALOG = Path(__file__).resolve().parents[1] / 'resources/quiz/taste_song_axes.json'
 TTL_SECONDS = 600
-MIN_LABELED_PERFORMANCES = 30  # an artist needs this many solo performances of listed songs
+MIN_LABELED_PERFORMANCES = 30  # performances of songs with axis tags an artist needs to be compared
 SINGER_MIN_PERFORMANCES = 20
+# Listening time before answering, by difficulty (2026-11-30 user request: easy ~2 min, normal 1 min, hard 30 s).
+SINGER_LISTEN_SECONDS = {'easy': 120, 'normal': 60, 'hard': 30}
+# Where the listening window starts within the song: beginning, middle, near the end. Rotated so a round
+# mixes them. A song with less than SINGER_MIN_CLIP_ROOM seconds to spare always starts at the beginning.
+SINGER_CLIP_POSITIONS = (0, 0.5, 0.9)
+SINGER_MIN_CLIP_ROOM = 15
+MAX_INFERRED_SONG_SECONDS = 180
 ARTIST_MATCHES = 3
+ARTIST_SONGS = 3  # representative songs per matched singer
+ARTIST_SONG_CANDIDATES = 10  # looked up so songs without a public archive can give way
+# Hikigatari preference (-1..1) blends into the match score with up to this weight (scaled by its square). A singer's fit is
+# their 弾き語り share, saturating at HIKIGATARI_FULL_SHARE (or its complement for a negative answer).
+HIKIGATARI_WEIGHT = 0.3
+HIKIGATARI_FULL_SHARE = 0.5
 TYPE_SONGS = 8
+# (first pole tags, second pole tags) per axis, in type-code order. Tag keys: app/schemas/utawaku_recommend.py
+AXIS_TAGS: dict[str, tuple[set[str], set[str]]] = {
+    'energy': ({'calm'}, {'upbeat', 'powerful', 'grand'}),
+    'mood': ({'bright', 'warm', 'healing'}, {'melancholic', 'dark'}),
+    'origin': ({'anime', 'vocaloid'}, {'jpop'}),
+    'sound': ({'band', 'piano', 'acoustic', 'orchestral'}, {'electronic'}),
+}
 logger = logging.getLogger(__name__)
 _cache: dict[str, tuple[float, object]] = {}
 _lock = Lock()
@@ -30,15 +49,6 @@ _lock = Lock()
 
 class QuizUnavailable(RuntimeError):
     """The quiz cannot be built from the current data (e.g. too few artists in scope)."""
-
-
-@lru_cache(maxsize=2)
-def _load(path: str, modified: int):
-    return TasteAxesCatalog.model_validate_json(Path(path).read_text(encoding='utf-8')).items
-
-
-def axis_catalog():
-    return {item.song_id: item for item in _load(str(CATALOG), CATALOG.stat().st_mtime_ns)}
 
 
 def _cached(key, build):
@@ -52,22 +62,39 @@ def _cached(key, build):
     return value
 
 
-def song_vector(code: str) -> list[int | None]:
-    """'CMJR' → [-1, 1, 1, -1]; '-' leaves an axis unknown."""
-    return [-1 if letter == neg else 1 if letter == pos else None
-            for letter, (neg, pos) in zip(code, AXES.values())]
+def song_vector(tags) -> list[float | None]:
+    """Axis values in [-1, 1] from a song's tags; None when the song has no tag on that axis.
+
+    Origin: an anime tie-in or vocaloid song counts as anime/vocaloid even when also tagged J-POP.
+    Other axes use the balance of tags on each side (e.g. band + electronic → 0).
+    """
+    tags = set(tags)
+    vector = []
+    for axis, (first, second) in AXIS_TAGS.items():
+        neg, pos = len(tags & first), len(tags & second)
+        if axis == 'origin' and neg:
+            pos = 0
+        vector.append((pos - neg) / (pos + neg) if neg + pos else None)
+    return vector
+
+
+def song_code(vector) -> str:
+    return ''.join('-' if not value else pos if value > 0 else neg
+                   for value, (neg, pos) in zip(vector, AXES.values()))
 
 
 def type_code(scores: list[float]) -> str:
     return ''.join(pos if score >= 0 else neg for score, (neg, pos) in zip(scores, AXES.values()))
 
 
-def build_profiles(counts, codes, min_labeled=MIN_LABELED_PERFORMANCES):
+def build_profiles(counts, vectors, min_labeled=MIN_LABELED_PERFORMANCES):
     """Relative 4-axis leaning per artist in [-1, 1] from (artist, song, n) counts."""
     sums = defaultdict(lambda: [[0.0, 0] for _ in AXES])
     totals = defaultdict(int)
     for artist_id, song_id, n in counts:
-        vector = song_vector(codes[song_id])
+        vector = vectors.get(song_id)
+        if not vector or all(value is None for value in vector):
+            continue
         totals[artist_id] += n
         for axis, value in enumerate(vector):
             if value is not None:
@@ -94,30 +121,40 @@ def similarity(user: list[float], profile: list[float]) -> float:
     return 0.5 if norm == 0 else round((1 + dot / norm) / 2, 4)
 
 
+def match_score(scores: list[float], profile: list[float], hikigatari: float = 0, share: float = 0) -> float:
+    """4-axis similarity blended with how well the singer's 弾き語り share fits the preference."""
+    # Squared: a mild "sometimes" (0.5) only nudges, a strong answer can reorder the top three.
+    weight = HIKIGATARI_WEIGHT * hikigatari * hikigatari
+    fit = min(1.0, share / HIKIGATARI_FULL_SHARE)
+    if hikigatari < 0:
+        fit = 1 - fit
+    return round((1 - weight) * similarity(scores, profile) + weight * fit, 4)
+
+
 def matched_axes(code: str, user_code: str) -> int:
     return sum(letter == mine for letter, mine in zip(code, user_code))
 
 
 def _taste_data(session):
-    codes = {song_id: item.type for song_id, item in axis_catalog().items()}
-    counts = repository.artist_song_counts(session, codes)
-    songs = repository.songs(session, codes)
-    # Ignore entries whose title guard no longer matches the catalog row.
-    valid = {song_id for song_id, item in axis_catalog().items()
-             if songs.get(song_id, {}).get('title') == item.title}
-    if len(valid) != len(codes):
-        logger.warning('Quiz axis list has %d entries that no longer match songs', len(codes) - len(valid))
-    counts = [(a, s, n) for a, s, n in counts if s in valid]
-    profiles, totals = build_profiles(counts, codes)
-    by_artist = defaultdict(dict)
-    song_totals, song_singers = defaultdict(int), defaultdict(int)
-    for artist_id, song_id, n in counts:
-        by_artist[artist_id][song_id] = n
-        song_totals[song_id] += n
-        song_singers[song_id] += 1
-    return dict(codes=codes, songs=songs, valid=valid, profiles=profiles, totals=totals,
-                by_artist=dict(by_artist), song_totals=dict(song_totals), song_singers=dict(song_singers),
-                artists=repository.artists(session, profiles))
+    index = utawaku_recommend.load_index(session, 'utawaku')
+    eligible = {aid: s for aid, s in index['singers'].items() if s['total'] >= index['min_count']}
+    vectors = {sid: song_vector(song['tags']) for sid, song in index['songs'].items() if song['tags']}
+    codes = {sid: song_code(vector) for sid, vector in vectors.items()}
+    counts = [(aid, sid, n) for aid, singer in eligible.items() for sid, n in singer['counts'].items()]
+    profiles, totals = build_profiles(counts, vectors)
+    by_artist = {aid: {sid: n for sid, n in singer['counts'].items() if sid in codes}
+                 for aid, singer in eligible.items()}
+    songs = {sid: dict(title=song['title'], title_ko=song['title_ko'], original_artist=song['artist_name'] or None)
+             for sid, song in index['songs'].items() if sid in codes}
+    features = {aid: [tag['label'] for tag in data['feature_tags']]
+                for aid, data in index['profiles'].items()}
+    hikigatari = {aid: (data.get('hikigatari', False), data.get('hikigatari_share', 0))
+                  for aid, data in index['profiles'].items()}
+    return dict(codes=codes, songs=songs, valid=set(codes), profiles=profiles, totals=totals,
+                by_artist=by_artist, features=features, hikigatari=hikigatari,
+                song_totals={sid: index['songs'][sid]['performance_count'] for sid in codes},
+                song_singers={sid: index['songs'][sid]['singer_count'] for sid in codes},
+                tag_source=index['tag_source'], artists=repository.artists(session, profiles))
 
 
 def taste_data(session):
@@ -133,29 +170,39 @@ def _song(data, song_id, user_code, clip=None):
                 singer_count=data['song_singers'].get(song_id, 0), clip=clip)
 
 
-def taste_result(session, scores: list[float]):
+def taste_result(session, scores: list[float], hikigatari: float = 0):
     data = taste_data(session)
     user_code = type_code(scores)
-    ranked = sorted(data['profiles'].items(), key=lambda item: (-similarity(scores, item[1]), item[0]))
+
+    def score(artist_id, profile):
+        return match_score(scores, profile, hikigatari, data['hikigatari'].get(artist_id, (False, 0))[1])
+
+    ranked = sorted(data['profiles'].items(), key=lambda item: (-score(*item), item[0]))
     top = ranked[:ARTIST_MATCHES]
-    # Representative song: the artist's most-sung listed song closest to the user's type.
-    picks = {}
+    # Representative songs: the artist's most-sung listed songs closest to the user's type. Songs with a
+    # public archive of this singer come first, so a song that cannot be played gives way to the next one.
+    pick_candidates = {}
     for artist_id, _ in top:
         sung = data['by_artist'].get(artist_id, {})
-        if sung:
-            picks[artist_id] = max(sung, key=lambda s: (matched_axes(data['codes'][s], user_code), sung[s], -s))
+        pick_candidates[artist_id] = sorted(
+            sung, key=lambda s: (-matched_axes(data['codes'][s], user_code), -sung[s], s))[:ARTIST_SONG_CANDIDATES]
     type_songs = sorted((s for s in data['valid'] if data['song_totals'].get(s)),
                         key=lambda s: (-matched_axes(data['codes'][s], user_code), -data['song_totals'][s], s))
     type_songs = [s for s in type_songs if matched_axes(data['codes'][s], user_code) >= 3][:TYPE_SONGS]
     # Song list clips come from the best-matching singers who sang the song, else its latest public one.
-    clip_pairs = {(a, s) for a, s in picks.items()}
+    clip_pairs = {(a, s) for a, songs in pick_candidates.items() for s in songs}
     candidates = {song_id: [a for a, _ in ranked if song_id in data['by_artist'].get(a, {})][:5]
                   for song_id in type_songs}
     clip_pairs |= {(a, s) for s, singers in candidates.items() for a in singers}
-    clips = repository.latest_clips(session, sorted(clip_pairs))
+    clips = repository.latest_clips(session, sorted(clip_pairs), prefer_hikigatari=hikigatari > 0)
+    picks = {}
+    for a, songs in pick_candidates.items():
+        playable = [s for s in songs if (a, s) in clips][:ARTIST_SONGS]
+        picks[a] = playable + [s for s in songs if s not in playable][:ARTIST_SONGS - len(playable)]
     song_clips = {s: next((clips[(a, s)] for a in singers if (a, s) in clips), None)
                   for s, singers in candidates.items()}
-    fallback = repository.latest_song_clips(session, [s for s, row in song_clips.items() if row is None])
+    fallback = repository.latest_song_clips(session, [s for s, row in song_clips.items() if row is None],
+                                            prefer_hikigatari=hikigatari > 0)
     song_clips = {s: row or fallback.get(s) for s, row in song_clips.items()}
     singer_names = repository.artists(session, {row['artist_id'] for row in song_clips.values() if row})
 
@@ -164,20 +211,26 @@ def taste_result(session, scores: list[float]):
             return None
         singer = singer_names.get(row['artist_id']) or data['artists'].get(row['artist_id']) or {}
         return dict(archive_id=row['archive_id'], video_id=row['video_id'], start_seconds=row['start_seconds'],
-                    artist_id=row['artist_id'], artist_name=singer.get('name'), artist_name_ko=singer.get('name_ko'))
+                    artist_id=row['artist_id'], artist_name=singer.get('name'), artist_name_ko=singer.get('name_ko'),
+                    hikigatari=bool(row.get('hikigatari')))
 
     artists = []
     for artist_id, profile in top:
         info = data['artists'].get(artist_id, {})
-        song_id = picks.get(artist_id)
+        artist_songs = [_song(data, s, user_code, clip(clips.get((artist_id, s))))
+                        for s in picks.get(artist_id, [])]
         artists.append(dict(id=artist_id, name=info.get('name') or '', name_ko=info.get('name_ko'),
                             avatar_url=info.get('avatar_url'), agency=info.get('agency'),
-                            similarity=similarity(scores, profile),
+                            similarity=score(artist_id, profile),
                             profile=dict(zip(AXES, (round(v, 3) for v in profile))),
                             labeled_performances=data['totals'][artist_id],
-                            song=song_id and _song(data, song_id, user_code, clip(clips.get((artist_id, song_id))))))
+                            feature_tags=data['features'].get(artist_id, []),
+                            hikigatari=data['hikigatari'].get(artist_id, (False, 0))[0],
+                            hikigatari_share=data['hikigatari'].get(artist_id, (False, 0))[1],
+                            song=artist_songs[0] if artist_songs else None, songs=artist_songs))
     songs = [_song(data, s, user_code, clip(song_clips[s])) for s in type_songs]
-    return dict(type_code=user_code, scores=dict(zip(AXES, scores)), artists=artists, songs=songs,
+    return dict(type_code=user_code, scores=dict(zip(AXES, scores)), hikigatari=hikigatari,
+                artists=artists, songs=songs,
                 analyzed_artists=len(data['profiles']), analyzed_songs=len(data['valid']))
 
 
@@ -226,6 +279,20 @@ def choose_distractors(answer, pool, difficulty, song_singers, rng, size=3):
     return chosen
 
 
+def _singer_playback_end(row, listen=SINGER_LISTEN_SECONDS['normal']):
+    """End of the song in the video. Without an end time: the song's recording length when known,
+    else 180 s (or just the listening time for the last song of a stream); never past the next song."""
+    start = row['start_seconds']
+    end, next_start = row['end_seconds'], row.get('next_start_seconds')
+    if end is None:
+        known = row.get('song_seconds')
+        end = start + int(known or (MAX_INFERRED_SONG_SECONDS if next_start is not None else listen))
+    if next_start is not None:
+        end = min(end, next_start)
+    video_end = row.get('video_duration_seconds')
+    return min(end, video_end) if video_end is not None and video_end > start else end
+
+
 def singer_round(session, *, difficulty='normal', count=10, agencies=(), rng=None):
     rng = rng or random.Random()
     pool = singer_pool(session)
@@ -253,15 +320,28 @@ def singer_round(session, *, difficulty='normal', count=10, agencies=(), rng=Non
     singers = repository.song_singers(session, {row['song_id'] for _, row in picked})
     songs = repository.songs(session, {row['song_id'] for _, row in picked})
     questions = []
+    clip_positions = []
+    listen = SINGER_LISTEN_SECONDS[difficulty]
     for artist, row in picked:
         song = songs.get(row['song_id'])
         if not song:
             continue
         choices = [artist, *choose_distractors(artist, pool, difficulty, singers.get(row['song_id'], set()), rng)]
         rng.shuffle(choices)
+        start = row['start_seconds']
+        playback_end = _singer_playback_end(row, listen)
+        clip_start = start
+        room = playback_end - start - listen
+        if room >= SINGER_MIN_CLIP_ROOM:
+            if not clip_positions:
+                clip_positions = list(SINGER_CLIP_POSITIONS)
+                rng.shuffle(clip_positions)
+            clip_start += int(room * clip_positions.pop())
         questions.append(dict(
             performance_id=row['performance_id'], archive_id=row['archive_id'], video_id=row['video_id'],
             start_seconds=row['start_seconds'], end_seconds=row['end_seconds'], broadcast_at=row['broadcast_at'],
+            clip_start_seconds=clip_start, playback_end_seconds=playback_end,
+            listen_seconds=max(1, min(listen, playback_end - clip_start)),
             song=dict(id=song['id'], title=song['title'], title_ko=song['title_ko'],
                       original_artist=song['original_artist']),
             choices=[_public(choice) for choice in choices], answer_id=artist['id']))

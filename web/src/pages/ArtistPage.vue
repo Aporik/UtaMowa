@@ -215,6 +215,8 @@ function returnToList() {
               v-if="utawakuProfile?.available"
               :feature-tags="utawakuProfile.feature_tags"
               :balanced="utawakuProfile.balanced"
+              :hikigatari="utawakuProfile.hikigatari"
+              :hikigatari-share="utawakuProfile.hikigatari_share"
               :label="utawakuProfile.source === 'cover' ? '커버' : '우타와꾸'"
             />
             <div class="profile-links">

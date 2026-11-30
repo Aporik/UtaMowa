@@ -29,10 +29,13 @@ export type UtawakuTag =
   | 'fast_lyrics'
   | 'rap'
   | 'duet'
-export type TagGroup = 'genre' | 'sound' | 'style' | 'energy' | 'emotion' | 'vocal'
+// Not a song tag: performances in streams titled 弾き語り (the singer plays their own accompaniment).
+export type PerformTag = 'hikigatari'
+export type RecommendTag = UtawakuTag | PerformTag
+export type TagGroup = 'genre' | 'sound' | 'style' | 'energy' | 'emotion' | 'vocal' | 'perform'
 export interface RecommendOptions {
   groups: { value: TagGroup; label: string }[]
-  tags: { value: UtawakuTag; label: string; group: TagGroup; song_count: number }[]
+  tags: { value: RecommendTag; label: string; group: TagGroup; song_count: number }[]
   tag_source: string
   tagged_song_count: number
   agencies: string[]
@@ -50,6 +53,8 @@ export interface RecommendSong {
   performance_count: number
   singer_count: number
   tags: UtawakuTag[]
+  /** Times sung in streams titled 弾き語り */
+  hikigatari_count: number
 }
 export type RecommendMode = 'specialist' | 'versatile'
 // utawaku: live karaoke performances; cover: official cover videos matched to songs by title.
@@ -68,6 +73,10 @@ export interface ArtistUtawakuProfile {
   feature_tags: FeatureTag[]
   balanced: boolean
   versatility: number | null
+  /** Hikigatari badge: enough of the singer's records are 弾き語り streams (or cover videos) */
+  hikigatari: boolean
+  hikigatari_share: number
+  hikigatari_performances: number
 }
 export interface RecommendedArtist {
   artist_id: number
@@ -89,6 +98,9 @@ export interface RecommendedArtist {
   feature_tags: FeatureTag[]
   balanced: boolean
   versatility: number | null
+  hikigatari: boolean
+  hikigatari_share: number
+  hikigatari_performances: number
 }
 
 function query(values: Record<string, string | number | (string | number)[] | undefined>) {
@@ -106,7 +118,7 @@ export const recommendApi = {
   songs: (
     source: RecommendSource,
     q: string,
-    tags: UtawakuTag[],
+    tags: RecommendTag[],
     offset: number,
     limit: number,
     signal?: AbortSignal,
@@ -118,7 +130,7 @@ export const recommendApi = {
   artists: (
     input: {
       songIds?: number[]
-      tags?: UtawakuTag[]
+      tags?: RecommendTag[]
       agency?: string
       mode?: RecommendMode
       source?: RecommendSource

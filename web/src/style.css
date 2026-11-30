@@ -1819,7 +1819,7 @@ button.original-song-thumb {
   overflow: visible;
   transition: transform var(--duration-quick) var(--ease-smooth-out);
 }
-.nav-icon :is(.nav-icon-fill, .nav-icon-calendar-date) {
+.nav-icon :is(.nav-icon-fill, .nav-icon-calendar-date, .nav-icon-piece) {
   transition:
     fill var(--duration-quick) var(--ease-smooth-out),
     stroke var(--duration-quick) var(--ease-smooth-out),
@@ -1827,6 +1827,10 @@ button.original-song-thumb {
 }
 .nav-icon .nav-icon-fill {
   fill: transparent;
+}
+.nav-icon .nav-icon-piece {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 .nav-icon :is(.nav-icon-calendar-page, .nav-icon-calendar-rings, .nav-icon-knob) {
   transform-box: fill-box;
@@ -1857,6 +1861,17 @@ button.original-song-thumb {
 }
 .nav-icon-trophy {
   --trophy-bowl: #ffd23f;
+}
+.nav-icon-recommend {
+  --recommend-star: #b79bff;
+  --recommend-spark: #ffb347;
+  --recommend-dot: #73d2ff;
+}
+.nav-icon-quiz {
+  --quiz-pad: #7fe0b5;
+  --quiz-dpad: #5036ad;
+  --quiz-button-a: #a02159;
+  --quiz-button-b: #166548;
 }
 .nav-icon .nav-icon-trophy-cup {
   transform-box: view-box;
@@ -1947,6 +1962,35 @@ button.original-song-thumb {
   .nav-icon-trophy-bowl {
     fill: var(--trophy-bowl);
   }
+  .nav-icon-recommend-star {
+    fill: var(--recommend-star);
+    transform: rotate(12deg) scale(1.06);
+  }
+  .nav-icon-recommend-spark {
+    stroke: var(--recommend-spark);
+    transform: translate(1px, -1px) rotate(45deg);
+  }
+  .nav-icon-recommend-dot {
+    fill: var(--recommend-dot);
+    transform: translate(-1px, 1px);
+  }
+  .nav-icon-quiz-controller {
+    transform: translateY(-1px) rotate(-9deg);
+  }
+  .nav-icon-quiz-body {
+    fill: var(--quiz-pad);
+  }
+  .nav-icon-quiz-dpad {
+    stroke: var(--quiz-dpad);
+  }
+  .nav-icon-quiz-button-a {
+    stroke: var(--quiz-button-a);
+    transform: translateY(-0.75px);
+  }
+  .nav-icon-quiz-button-b {
+    stroke: var(--quiz-button-b);
+    transform: translateY(-0.75px);
+  }
 }
 :is(.sidebar-nav-item, .dock-item, .explore-view-tab):is(:hover, :focus-visible) > .nav-icon {
   &.nav-icon-home {
@@ -1994,10 +2038,15 @@ button.original-song-thumb {
   --music-left: #ff5c98;
   --music-right: #33bdf5;
   --trophy-bowl: #ffb800;
+  --recommend-star: #a579ff;
+  --recommend-spark: #ff9a1f;
+  --recommend-dot: #33bdf5;
+  --quiz-pad: #3fcf8e;
   transform: scale(0.92);
 }
 @media (prefers-reduced-motion: reduce) {
   .nav-icon,
+  .nav-icon .nav-icon-piece,
   .nav-icon .nav-icon-compass-needle,
   .nav-icon .nav-icon-trophy-cup,
   .nav-icon :is(.nav-icon-calendar-page, .nav-icon-calendar-rings, .nav-icon-knob) {
@@ -3816,10 +3865,15 @@ button.original-song-thumb {
   margin-top: 6px;
   line-height: 1.7;
 }
+.quiz-axis-caption {
+  margin-top: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
 .quiz-axis-bars {
   display: grid;
   gap: 10px;
-  margin-top: 20px;
+  margin-top: 10px;
 }
 .quiz-axis-bar {
   display: grid;
@@ -3833,13 +3887,25 @@ button.original-song-thumb {
 }
 .quiz-axis-bar dd {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) 72px;
+  grid-template-columns: 100px minmax(0, 1fr) 100px;
   align-items: center;
   gap: 8px;
   color: var(--muted-foreground);
 }
-.quiz-axis-bar dd > span:last-child {
-  text-align: right;
+.quiz-axis-pole {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.quiz-axis-pole:last-child {
+  flex-direction: row-reverse;
+}
+.quiz-axis-letter {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  flex: none;
 }
 .quiz-axis-bar .active {
   color: var(--foreground);
@@ -3859,6 +3925,29 @@ button.original-song-thumb {
   border-radius: 999px;
   background: var(--foreground);
   transform: translate(-50%, -50%);
+}
+.quiz-method {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.quiz-method summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+}
+.quiz-method > ul {
+  display: grid;
+  gap: 8px;
+}
+.quiz-method > :not(summary) {
+  margin-top: 10px;
+  color: var(--muted-foreground);
+}
+.quiz-method strong {
+  color: var(--foreground);
 }
 .quiz-section-title {
   font-size: 16px;
@@ -3889,8 +3978,19 @@ button.original-song-thumb {
 }
 .quiz-match-song {
   justify-content: space-between;
+  min-height: 44px;
+}
+.quiz-match-songs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
+}
+.quiz-match-songs ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .quiz-avatar {
   flex: none;
@@ -3946,12 +4046,6 @@ button.original-song-thumb {
 }
 .quiz-song-code .unknown {
   opacity: 0.5;
-}
-.quiz-note {
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--muted-foreground);
-  margin-bottom: 20px;
 }
 .quiz-result-actions {
   display: flex;
@@ -4128,7 +4222,121 @@ button.original-song-thumb {
   .quiz-question {
     font-size: 20px;
   }
+}
+@media (max-width: 480px) {
+  .quiz-axis-bar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
   .quiz-axis-bar dd {
-    grid-template-columns: 60px minmax(0, 1fr) 60px;
+    grid-template-columns: 100px minmax(0, 1fr) 75px;
+  }
+}
+.quiz-feature-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: -4px;
+}
+.quiz-hikigatari {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.quiz-hikigatari svg {
+  width: 16px;
+  height: 16px;
+}
+
+.recommend-page {
+  --recommend-tone: var(--primary);
+}
+.recommend-page [data-recommend-tone='genre'],
+.recommend-page [data-recommend-tone='cover'] {
+  --recommend-tone: oklch(0.63 0.21 296);
+}
+.recommend-page [data-recommend-tone='sound'],
+.recommend-page [data-recommend-tone='utawaku'] {
+  --recommend-tone: oklch(0.62 0.17 249);
+}
+.recommend-page [data-recommend-tone='style'] {
+  --recommend-tone: oklch(0.65 0.19 330);
+}
+.recommend-page [data-recommend-tone='energy'],
+.recommend-page [data-recommend-tone='specialist'] {
+  --recommend-tone: oklch(0.72 0.17 74);
+}
+.recommend-page [data-recommend-tone='emotion'] {
+  --recommend-tone: oklch(0.64 0.2 16);
+}
+.recommend-page [data-recommend-tone='vocal'],
+.recommend-page [data-recommend-tone='versatile'] {
+  --recommend-tone: oklch(0.65 0.17 147);
+}
+.recommend-page [data-recommend-tone='perform'],
+.recommend-page [data-recommend-tone='songs'] {
+  --recommend-tone: oklch(0.65 0.13 178);
+}
+.recommend-page :is(.recommend-choice, .recommend-tone-label) {
+  color: color-mix(in oklab, var(--recommend-tone) 42%, var(--foreground));
+}
+.recommend-page .tag-picker-row .recommend-choice {
+  background-color: color-mix(in oklab, var(--recommend-tone) 7%, var(--card));
+  border-color: color-mix(in oklab, var(--recommend-tone) 34%, var(--border));
+}
+.recommend-page .recommend-choice {
+  cursor: pointer;
+  transition:
+    background-color var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out),
+    scale var(--duration-quick) var(--ease-smooth-out);
+}
+@media (hover: hover) {
+  .recommend-page .recommend-choice:hover:not(:disabled) {
+    background-color: color-mix(in oklab, var(--recommend-tone) 17%, var(--card));
+    border-color: color-mix(in oklab, var(--recommend-tone) 62%, var(--border));
+  }
+  .recommend-page .recommend-choice:is([aria-pressed='true'], [aria-selected='true']):hover:not(:disabled) {
+    background-color: color-mix(in oklab, var(--recommend-tone) 32%, var(--card));
+    border-color: var(--recommend-tone);
+  }
+}
+.recommend-page .recommend-choice:is([aria-pressed='true'], [aria-selected='true']) {
+  background-color: color-mix(in oklab, var(--recommend-tone) 27%, var(--card));
+  border-color: var(--recommend-tone);
+  color: color-mix(in oklab, var(--recommend-tone) 22%, var(--foreground));
+}
+.recommend-page .recommend-choice[aria-selected='true']::after {
+  background-color: var(--recommend-tone);
+}
+.recommend-page .recommend-choice:active:not(:disabled) {
+  background-color: color-mix(in oklab, var(--recommend-tone) 36%, var(--card));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .recommend-page .recommend-choice:active:not(:disabled) {
+    scale: 0.96;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .recommend-page .recommend-choice {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .recommend-page .recommend-choice:is([aria-pressed='true'], [aria-selected='true']) {
+    outline: 1px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* Eight menu items: keep the dock inside narrow phones (8 × 40 + 7 × 3 + padding ≈ 360px). */
+@media (max-width: 430px) {
+  .mobile-dock {
+    --dock-size: 40px;
+    --dock-gap: 3px;
   }
 }

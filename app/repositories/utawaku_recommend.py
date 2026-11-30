@@ -5,10 +5,15 @@ from app.repositories.shared_youtube import COVER_CREDITS_CTE, SHARED_PARAMS
 from app.repositories.youtube_cover_rules import COVER_TITLE_PARAMS, COVER_TITLE_SQL
 from app.repositories.youtube_video_format import SHORT_MARKER, SHORT_VISIBILITY
 
+# A stream (or cover video) whose title says the singer plays their own accompaniment (弾き語り).
+# Title-only: streams that do not say so are missed, and a partly 弾き語り stream counts whole.
+# Fixed literal (no user input), also matched in Python for cover titles.
+HIKIGATARI_PATTERN = '弾き語り|弾語り|ひきがたり|hikigatari'
+
 # Same visibility rules as the utawaku song tab (song_explore.explore kind='utawaku'),
 # limited to performances matched to a song master.
-SINGER_SONG_COUNTS_SQL = """SELECT a.id artist_id,a.name_native name,a.name_ko,g.name_native agency,
-    p.song_id,count(DISTINCT p.id) n
+SINGER_SONG_COUNTS_SQL = f"""SELECT a.id artist_id,a.name_native name,a.name_ko,g.name_native agency,
+    p.song_id,count(DISTINCT p.id) n,count(DISTINCT p.id) FILTER (WHERE v.title ~* '{HIKIGATARI_PATTERN}') hiki
   FROM performances p JOIN live_archives l ON l.id=p.archive_id
   JOIN videos v ON v.id=l.video_id
   JOIN songs s ON s.id=p.song_id AND s.archived_at IS NULL

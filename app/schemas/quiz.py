@@ -2,34 +2,11 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, Field
 
-AxisLetter = Literal['C', 'U', 'B', 'M', 'A', 'J', 'R', 'E', '-']
 # Each axis is written as (negative pole, positive pole); a type code lists the axes in this order.
 AXES: dict[str, tuple[str, str]] = {'energy': ('C', 'U'), 'mood': ('B', 'M'), 'origin': ('A', 'J'),
                                     'sound': ('R', 'E')}
-
-
-class TasteSongAxes(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    song_id: int = Field(ge=1)
-    title: str = Field(min_length=1)  # guard: must equal songs.title_native
-    type: str = Field(pattern=r'^[CU-][BM-][AJ-][RE-]$')
-
-
-class TasteAxesCatalog(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    schema_version: Literal[1] = 1
-    policy: str
-    reviewed_on: str
-    items: list[TasteSongAxes]
-
-    @field_validator('items')
-    @classmethod
-    def unique_songs(cls, items):
-        if len({item.song_id for item in items}) != len(items):
-            raise ValueError('Duplicate song_id')
-        return items
 
 
 class AxisScores(BaseModel):
@@ -46,6 +23,7 @@ class PerformanceClip(BaseModel):
     artist_id: int
     artist_name: str | None = None
     artist_name_ko: str | None = None
+    hikigatari: bool = Field(default=False, description='제목에 弾き語り가 있는 방송')
 
 
 class TasteSong(BaseModel):
@@ -72,12 +50,18 @@ class TasteArtistMatch(QuizArtist):
     similarity: float = Field(ge=0, le=1)
     profile: AxisScores
     labeled_performances: int
-    song: TasteSong | None = None
+    feature_tags: list[str] = []  # the recommendation's feature tags (labels), e.g. '보카로'
+    hikigatari: bool = Field(default=False, description='추천 기능의 히키가타리 배지')
+    hikigatari_share: float = Field(default=0, description='곡이 식별된 가창 중 弾き語り 방송 비율')
+    song: TasteSong | None = Field(default=None, description='songs의 첫 곡(이전 계약 호환)')
+    songs: list[TasteSong] = Field(default_factory=list, max_length=3,
+                                   description='대표곡 최대 3곡, 이 VTuber의 공개 아카이브가 있는 곡 우선')
 
 
 class TasteResult(BaseModel):
     type_code: str
     scores: AxisScores
+    hikigatari: float = Field(default=0, ge=-1, le=1, description='히키가타리 선호(-1 반주 음원 ~ 1 弾き語り)')
     artists: list[TasteArtistMatch]
     songs: list[TasteSong]
     analyzed_artists: int
@@ -97,6 +81,9 @@ class SingerQuestion(BaseModel):
     video_id: str
     start_seconds: int
     end_seconds: int | None = None
+    clip_start_seconds: int | None = Field(default=None, ge=0, description='첫 듣기 시작 시각(영상 기준 초)')
+    playback_end_seconds: int | None = Field(default=None, ge=0, description='답변 전 듣기 종료 상한(영상 기준 초)')
+    listen_seconds: int | None = Field(default=None, ge=1, description='답변 전 들려주는 길이(난이도별 120·60·30초, 곡이 짧으면 그만큼)')
     broadcast_at: datetime | None = None
     song: SingerQuizSong
     choices: list[QuizArtist] = Field(min_length=2, max_length=4)

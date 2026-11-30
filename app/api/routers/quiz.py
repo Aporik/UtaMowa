@@ -15,10 +15,12 @@ Score = Annotated[float, Query(ge=-1, le=1)]
 
 @router.get('/taste/result', response_model=TasteResult)
 def taste_result(session: Annotated[Session, Depends(get_catalog_session)], response: Response,
-                 energy: Score, mood: Score, origin: Score, sound: Score):
-    """Type code, the three most similar singers and songs of the type for the given axis scores."""
+                 energy: Score, mood: Score, origin: Score, sound: Score, hikigatari: Score = 0):
+    """Type code, the three most similar singers and songs of the type for the given axis scores.
+
+    ``hikigatari`` (optional): preference for 弾き語り streams; it reweights the singer ranking only."""
     response.headers['Cache-Control'] = 'private, max-age=300'
-    return service.taste_result(session, [energy, mood, origin, sound])
+    return service.taste_result(session, [energy, mood, origin, sound], hikigatari)
 
 
 @router.get('/singer/pool', response_model=SingerPool)
@@ -30,7 +32,7 @@ def singer_pool(session: Annotated[Session, Depends(get_catalog_session)], respo
 @router.get('/singer/round', response_model=SingerRound)
 def singer_round(session: Annotated[Session, Depends(get_catalog_session)], response: Response,
                  difficulty: Literal['easy', 'normal', 'hard'] = 'normal',
-                 count: Annotated[int, Query(ge=1, le=20)] = 10,
+                 count: Annotated[int, Query(ge=1, le=30)] = 10,
                  agency: Annotated[list[str] | None, Query(max_length=20)] = None):
     response.headers['Cache-Control'] = 'no-store'
     try:

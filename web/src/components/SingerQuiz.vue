@@ -34,13 +34,26 @@ import {
 } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
-const LISTEN_SECONDS = 20
+// Listening time before answering; the server sends the same per question (shorter for short songs).
+const LISTEN_SECONDS: Record<SingerDifficulty, number> = { easy: 120, normal: 60, hard: 30 }
 const SKIP_SECONDS = 30
+const QUESTION_COUNTS = [10, 20, 30] as const
 const DIFFICULTIES: { value: SingerDifficulty; label: string; hint: string }[] = [
-  { value: 'easy', label: '쉬움', hint: '보기는 아무 VTuber나 섞여요.' },
-  { value: 'normal', label: '보통', hint: '가능하면 같은 소속사 VTuber끼리 보기로 나와요.' },
-  { value: 'hard', label: '어려움', hint: '같은 곡을 부른 적 있는 VTuber가 보기로 나와요.' },
+  { value: 'easy', label: '쉬움', hint: '2분 동안 들려줘요. 보기는 아무 VTuber나 섞여요.' },
+  {
+    value: 'normal',
+    label: '보통',
+    hint: '1분 동안 들려줘요. 가능하면 같은 소속사 VTuber끼리 보기로 나와요.',
+  },
+  {
+    value: 'hard',
+    label: '어려움',
+    hint: '30초만 들려줘요. 같은 곡을 부른 적 있는 VTuber가 보기로 나와요.',
+  },
 ]
+function listenLabel(seconds: number) {
+  return seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60}분` : `${seconds}초`
+}
 const GRADES = [
   { min: 10, name: '우타와꾸 고인물', text: '목소리만 듣고 다 맞혔어요. 진짜 고인물!' },
   { min: 8, name: '목소리 감별사', text: '거의 다 맞혔어요. 귀가 정말 좋네요.' },
@@ -82,6 +95,7 @@ watch(
 // Setup
 const difficulty = ref<SingerDifficulty>(run.value?.round.difficulty ?? 'normal')
 const agencies = ref<string[]>(run.value?.agencies ?? [])
+const questionCount = ref<number>(run.value?.round.questions.length ?? 10)
 const {
   data: pool,
   loading: poolLoading,
@@ -101,7 +115,11 @@ async function begin() {
   starting.value = true
   startError.value = ''
   try {
-    const round = await singerRound({ difficulty: difficulty.value, agencies: agencies.value })
+    const round = await singerRound({
+      difficulty: difficulty.value,
+      agencies: agencies.value,
+      count: questionCount.value,
+    })
     if (!round.questions.length) throw new Error('문제를 만들 수 있는 가창 기록이 없어요.')
     run.value = { round, answers: round.questions.map(() => null), agencies: [...agencies.value] }
     resetListening()
@@ -147,22 +165,34 @@ function resetListening() {
   offset.value = 0
   replay.value = 0
 }
+const listeningWindow = computed(() => {
+  const q = current.value?.question
+  if (!q) return null
+  const length = q.listen_seconds ?? LISTEN_SECONDS[run.value?.round.difficulty ?? 'normal']
+  const clipStart = q.clip_start_seconds ?? q.start_seconds
+  const end = q.playback_end_seconds ?? q.end_seconds ?? clipStart + length
+  const start = clipStart + offset.value
+  return {
+    start,
+    seconds: Math.max(1, Math.min(length, end - start)),
+    skip: Math.min(SKIP_SECONDS, Math.max(0, end - length - start)),
+  }
+})
 const embed = computed(() => {
   const q = current.value?.question
-  if (!q) return ''
+  const clip = listeningWindow.value
+  if (!q || !clip) return ''
   // After answering, keep playing freely; before, only the listening window.
-  return clipEmbedUrl(
-    q.video_id,
-    q.start_seconds + offset.value,
-    answered.value == null ? LISTEN_SECONDS : undefined,
-  )
+  return clipEmbedUrl(q.video_id, clip.start, answered.value == null ? clip.seconds : undefined)
 })
 function listen() {
   listening.value = true
   replay.value++
 }
 function skipAhead() {
-  offset.value += SKIP_SECONDS
+  const skip = listeningWindow.value?.skip
+  if (!skip) return
+  offset.value += skip
   listen()
 }
 function choose(artistId: number) {
@@ -195,8 +225,8 @@ function answerName(i: number) {
 <template>
   <section v-if="!run" class="quiz-intro" aria-label="누가 불렀게 설정">
     <p class="quiz-lead">
-      우타와꾸 방송에서 노래가 시작되는 지점부터 {{ LISTEN_SECONDS }}초를 들려 드려요. 4명 중 누가
-      부른 건지 맞혀 보세요. 10문제를 풀면 등급이 나와요.
+      우타와꾸 방송에서 노래의 앞·중간·끝부분 중 한 곳을 난이도에 따라 2분·1분·30초 들려 드려요. 4명
+      중 누가 부른 건지 맞혀 보세요. 10·20·30문제 중 골라 풀면 정답률로 등급이 나와요.
     </p>
     <FieldGroup class="worldcup-fields">
       <Field>
@@ -214,6 +244,23 @@ function answerName(i: number) {
         </ToggleGroup>
         <p class="worldcup-hint">
           {{ DIFFICULTIES.find((option) => option.value === difficulty)?.hint }}
+        </p>
+      </Field>
+      <Field>
+        <FieldLabel>문제 수</FieldLabel>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          :model-value="String(questionCount)"
+          aria-label="문제 수"
+          @update:model-value="(value) => value && (questionCount = Number(value))"
+        >
+          <ToggleGroupItem v-for="n in QUESTION_COUNTS" :key="n" :value="String(n)">
+            {{ n }}문제
+          </ToggleGroupItem>
+        </ToggleGroup>
+        <p v-if="!poolLoading && selectedArtists < questionCount" class="worldcup-hint">
+          고른 범위의 VTuber가 {{ selectedArtists }}명이라 같은 VTuber가 여러 번 나올 수 있어요.
         </p>
       </Field>
       <Field>
@@ -254,7 +301,7 @@ function answerName(i: number) {
     <div class="worldcup-start">
       <Button size="lg" :disabled="starting || poolLoading || selectedArtists < 4" @click="begin">
         <Headphones data-icon="inline-start" />
-        {{ starting ? '문제 준비 중…' : '10문제 시작하기' }}
+        {{ starting ? '문제 준비 중…' : `${questionCount}문제 시작하기` }}
       </Button>
       <p v-if="startError" class="worldcup-pool" role="alert">{{ startError }}</p>
       <p v-else-if="!poolLoading && selectedArtists < 4" class="worldcup-pool">
@@ -283,13 +330,10 @@ function answerName(i: number) {
     </div>
 
     <h2 class="quiz-question">
-      「{{ current.question.song.title_ko || current.question.song.title }}」
+      「{{ displayName(current.question.song.title, current.question.song.title_ko) }}」
       <span>누가 불렀을까요?</span>
     </h2>
-    <p class="quiz-muted">
-      원곡 {{ current.question.song.original_artist ?? '미상' }}
-      <template v-if="current.question.song.title_ko">· {{ current.question.song.title }}</template>
-    </p>
+    <p class="quiz-muted">원곡 {{ current.question.song.original_artist ?? '미상' }}</p>
 
     <div class="quiz-listen">
       <div class="quiz-listen-media">
@@ -307,7 +351,7 @@ function answerName(i: number) {
           :class="{ playing: listening }"
         >
           <Headphones class="size-10" aria-hidden="true" />
-          <p v-if="listening">{{ LISTEN_SECONDS }}초 동안 들어 보세요</p>
+          <p v-if="listening">{{ listenLabel(listeningWindow?.seconds ?? 0) }} 동안 들어 보세요</p>
           <p v-else>버튼을 누르면 노래가 시작돼요</p>
           <span class="quiz-wave" aria-hidden="true">
             <i />
@@ -328,9 +372,9 @@ function answerName(i: number) {
             <RotateCcw data-icon="inline-start" />
             다시 듣기
           </Button>
-          <Button variant="outline" size="sm" @click="skipAhead">
+          <Button variant="outline" size="sm" :disabled="!listeningWindow?.skip" @click="skipAhead">
             <SkipForward data-icon="inline-start" />
-            {{ SKIP_SECONDS }}초 뒤부터
+            뒤 구간 듣기
           </Button>
         </template>
         <Button variant="ghost" size="sm" @click="showVideo = !showVideo">

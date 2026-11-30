@@ -4,17 +4,21 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 RecommendSource = Literal['utawaku', 'cover']
-TagGroup = Literal['genre', 'sound', 'style', 'energy', 'emotion', 'vocal']
+TagGroup = Literal['genre', 'sound', 'style', 'energy', 'emotion', 'vocal', 'perform']
 UtawakuTag = Literal['anime', 'jpop', 'vocaloid', 'western', 'other',
                      'band', 'piano', 'acoustic', 'orchestral', 'electronic',
                      'rock', 'ballad', 'funk',
                      'calm', 'upbeat', 'powerful', 'grand',
                      'bright', 'warm', 'healing', 'melancholic', 'dreamy', 'dark',
                      'high_notes', 'fast_lyrics', 'rap', 'duet']
+# How a singer performed in the stream, not a song tag: 'hikigatari' (弾き語り, playing their own
+# guitar/piano) comes from stream titles, so it never appears in the song tag files.
+PerformTag = Literal['hikigatari']
+RecommendTag = Literal[UtawakuTag, PerformTag]
 # Sound/style keys reuse the original-song genre tags, energy/emotion the mood tags
 # (app/schemas/music_tags.py); vocal is specific to karaoke singing demands.
 GROUP_LABELS: dict[str, str] = {'genre': '장르', 'sound': '사운드', 'style': '스타일',
-                                'energy': '에너지', 'emotion': '감정', 'vocal': '가창'}
+                                'energy': '에너지', 'emotion': '감정', 'vocal': '가창', 'perform': '연주'}
 TAGS: dict[str, tuple[str, str]] = {
     'anime': ('genre', '애니송'), 'jpop': ('genre', 'J-POP'), 'vocaloid': ('genre', '보카로'),
     # 해외 팝: Western pop; 그 외: K-POP, enka, children's songs and anything else (too few to split).
@@ -30,7 +34,9 @@ TAGS: dict[str, tuple[str, str]] = {
     'bright': ('emotion', '밝은'), 'warm': ('emotion', '따뜻한'), 'healing': ('emotion', '치유되는'),
     'melancholic': ('emotion', '애절한'), 'dreamy': ('emotion', '몽환적인'), 'dark': ('emotion', '어두운'),
 }
-TAG_LABELS = {value: label for value, (_, label) in TAGS.items()}
+PERFORM_TAGS: dict[str, tuple[str, str]] = {'hikigatari': ('perform', '히키가타리')}
+ALL_TAGS = {**TAGS, **PERFORM_TAGS}
+TAG_LABELS = {value: label for value, (_, label) in ALL_TAGS.items()}
 
 
 class UtawakuSongTagItem(BaseModel):
@@ -67,10 +73,10 @@ class CoverTitleTagCatalog(BaseModel):
 
 
 class RecommendTagOption(BaseModel):
-    value: UtawakuTag
+    value: RecommendTag
     label: str
     group: TagGroup
-    song_count: int
+    song_count: int = Field(description='태그가 붙은 곡 수. 히키가타리는 히키가타리 방송에서 불린 곡 수')
 
 
 class RecommendTagGroup(BaseModel):
@@ -86,6 +92,7 @@ class RecommendSong(BaseModel):
     performance_count: int
     singer_count: int
     tags: list[UtawakuTag]
+    hikigatari_count: int = Field(default=0, description='제목에 弾き語り가 있는 방송에서 불린 횟수')
 
 
 class RecommendSongPage(BaseModel):
@@ -135,6 +142,9 @@ class ArtistUtawakuProfile(BaseModel):
     feature_tags: list[FeatureTag]
     balanced: bool = Field(description='특징 태그 없이 여러 장르를 고르게 부름')
     versatility: float | None = Field(default=None, description='0~1, 태그 분포가 고른 정도(표본 보정)')
+    hikigatari: bool = Field(default=False, description='히키가타리 배지: 히키가타리 방송 가창 비율이 기준 이상')
+    hikigatari_share: float = Field(default=0, description='곡이 식별된 기록 중 제목에 弾き語り가 있는 방송(커버는 영상)의 비율')
+    hikigatari_performances: int = 0
 
 
 class RecommendedArtist(BaseModel):
@@ -151,6 +161,9 @@ class RecommendedArtist(BaseModel):
     feature_tags: list[FeatureTag] = []
     balanced: bool = False
     versatility: float | None = None
+    hikigatari: bool = Field(default=False, description='히키가타리 배지: 히키가타리 방송 가창 비율이 기준 이상')
+    hikigatari_share: float = Field(default=0, description='곡이 식별된 기록 중 제목에 弾き語り가 있는 방송(커버는 영상)의 비율')
+    hikigatari_performances: int = 0
 
 
 class RecommendResult(BaseModel):

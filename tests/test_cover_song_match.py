@@ -30,7 +30,7 @@ def test_cover_rows_count_per_singer_and_song():
             dict(cover_id=11, title='花に亡霊 (cover)', artist_id=7, name='A', name_ko=None, agency=None),
             dict(cover_id=12, title='unknown song cover', artist_id=7, name='A', name_ko=None, agency=None)]
     counts, pseudo, stats = svc.cover_count_rows(rows, SONGS, song_tags={2: ['jpop']})
-    assert counts == [dict(artist_id=7, name='A', name_ko=None, agency=None, song_id=2, n=2)]
+    assert counts == [dict(artist_id=7, name='A', name_ko=None, agency=None, song_id=2, n=2, hiki=0)]
     assert pseudo == {} and stats == dict(covers=3, matched_covers=2, title_tagged_covers=0)
 
 

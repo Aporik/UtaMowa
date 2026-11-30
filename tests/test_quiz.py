@@ -8,27 +8,27 @@ from app.db.catalog_session import get_catalog_session
 from app.services import quiz
 
 
-def test_axis_catalog_is_valid_and_unique():
-    items = quiz.axis_catalog()
-    assert len(items) >= 150
-    assert all(len(item.type) == 4 for item in items.values())
+def test_song_vector_from_recommend_tags():
+    assert quiz.song_vector(['jpop', 'calm', 'melancholic', 'acoustic', 'band', 'ballad']) == [-1, 1, 1, -1]
+    # Anime tie-ins count as anime even when also tagged J-POP; mixed sides balance out.
+    assert quiz.song_vector(['anime', 'jpop', 'upbeat', 'bright', 'melancholic', 'band', 'electronic']) == [1, 0, -1, 0]
+    assert quiz.song_vector(['high_notes']) == [None, None, None, None]
+    assert quiz.song_code([1, 0, -1, None]) == 'U-A-'
 
 
-def test_song_vector_and_type_code():
-    assert quiz.song_vector('CMJR') == [-1, 1, 1, -1]
-    assert quiz.song_vector('U-AE') == [1, None, -1, 1]
+def test_type_code():
     assert quiz.type_code([-0.2, 0.5, 0.0, -1]) == 'CMJR'
     assert quiz.type_code([1, -1, -1, 1]) == 'UBAE'
 
 
 def test_profiles_are_relative_to_other_artists():
-    codes = {1: 'CMJR', 2: 'UBAE'}
+    vectors = {1: [-1, 1, 1, -1], 2: [1, -1, -1, 1], 3: [None] * 4}
     counts = [(10, 1, 40), (10, 2, 10),   # mostly calm ballads
               (11, 1, 10), (11, 2, 40),   # mostly upbeat
-              (12, 1, 25), (12, 2, 25),
+              (12, 1, 25), (12, 2, 25), (12, 3, 99),  # untagged-axis songs are ignored
               (13, 2, 5)]                 # too few performances to profile
-    profiles, totals = quiz.build_profiles(counts, codes, min_labeled=30)
-    assert set(profiles) == {10, 11, 12} and totals[13] == 5
+    profiles, totals = quiz.build_profiles(counts, vectors, min_labeled=30)
+    assert set(profiles) == {10, 11, 12} and totals[13] == 5 and totals[12] == 50
     assert profiles[10][0] < 0 < profiles[11][0] and abs(profiles[12][0]) < 1e-9
     assert all(-1 <= value <= 1 for profile in profiles.values() for value in profile)
 
@@ -37,6 +37,17 @@ def test_similarity_bounds():
     assert quiz.similarity([1, 1, 1, 1], [0.5, 0.5, 0.5, 0.5]) == 1
     assert quiz.similarity([1, 1, 1, 1], [-1, -1, -1, -1]) == 0
     assert quiz.similarity([1, 0, 0, 0], [0, 0, 0, 0]) == 0.5
+
+
+def test_hikigatari_preference_reweights_matches():
+    user, close, far = [1, 1, 1, 1], [0.5, 0.5, 0.5, 0.5], [0.4, 0.5, 0.5, 0.5]
+    # No preference: only the four axes count
+    assert quiz.match_score(user, close, 0, share=0.9) == quiz.similarity(user, close)
+    # Liking 弾き語り lifts a mostly-弾き語り singer above a slightly closer one who never does it
+    assert quiz.match_score(user, far, 1, share=0.9) > quiz.match_score(user, close, 1, share=0)
+    # Preferring backing tracks does the opposite
+    assert quiz.match_score(user, far, -1, share=0.9) < quiz.match_score(user, close, -1, share=0)
+    assert 0 <= quiz.match_score(user, [-1, -1, -1, -1], -1, share=1) <= 1
 
 
 def test_hard_distractors_prefer_same_song_then_agency():
@@ -48,6 +59,51 @@ def test_hard_distractors_prefer_same_song_then_agency():
     assert all(a['agency'] == 'A' for a in normal)
     easy = quiz.choose_distractors(answer, pool, 'easy', set(), random.Random(1))
     assert len({a['id'] for a in easy}) == 3
+
+
+def test_singer_round_mixes_sections_and_bounds_clips(monkeypatch):
+    artists = [dict(id=i, name=str(i), name_ko=None, avatar_url=None, agency=None) for i in range(1, 8)]
+    monkeypatch.setattr(quiz, 'singer_pool', lambda _: artists)
+    base = dict(archive_id=1, song_id=1, video_id='abcdefghijk', broadcast_at=None,
+                start_seconds=100, end_seconds=280)
+    rows = [dict(base, performance_id=i, artist_id=i) for i in range(1, 4)]
+    rows.extend([
+        dict(base, performance_id=4, artist_id=4, next_start_seconds=112),
+        dict(base, performance_id=5, artist_id=5, end_seconds=None),
+        dict(base, performance_id=6, artist_id=6, video_duration_seconds=113),
+        dict(base, performance_id=7, artist_id=7, end_seconds=None, next_start_seconds=600),
+    ])
+    rows8 = dict(base, performance_id=8, artist_id=8, end_seconds=None, next_start_seconds=600, song_seconds=250)
+    monkeypatch.setattr(quiz.repository, 'random_performances', lambda *_: rows)
+    monkeypatch.setattr(quiz.repository, 'song_singers', lambda *_: {})
+    monkeypatch.setattr(quiz.repository, 'songs', lambda *_: {
+        1: dict(id=1, title='Song', title_ko=None, original_artist=None),
+    })
+
+    # normal: 60 s windows; a 180 s song leaves 120 s to place the start (beginning, middle, near the end)
+    questions = quiz.singer_round(None, count=7, rng=random.Random(7))['questions']
+    by_id = {q['performance_id']: q for q in questions}
+    qualified = [q for q in questions if q['playback_end_seconds'] - q['start_seconds'] >= 60 + 15]
+    assert sorted(q['clip_start_seconds'] for q in qualified[:3]) == [100, 160, 208]
+    assert all(q['start_seconds'] == 100 for q in questions)
+    assert all(q['listen_seconds'] == 60 for q in qualified)
+    assert all(q['clip_start_seconds'] + q['listen_seconds'] <= q['playback_end_seconds'] for q in questions)
+    assert by_id[4]['end_seconds'] == 280
+    assert [(by_id[i]['clip_start_seconds'], by_id[i]['playback_end_seconds'], by_id[i]['listen_seconds'])
+            for i in (4, 5, 6)] == [(100, 112, 12), (100, 160, 60), (100, 113, 13)]
+    assert by_id[7]['playback_end_seconds'] == 280
+    # A known recording length replaces the 180 s guess
+    assert quiz._singer_playback_end(rows8) == 350
+
+    # hard: 30 s windows reach further toward the end; easy: 2 min windows
+    hard = quiz.singer_round(None, difficulty='hard', count=7, rng=random.Random(7))['questions']
+    hard = [q for q in hard if q['performance_id'] <= 3]
+    assert sorted(q['clip_start_seconds'] for q in hard) == [100, 175, 235]
+    assert all(q['listen_seconds'] == 30 for q in hard)
+    easy = quiz.singer_round(None, difficulty='easy', count=7, rng=random.Random(7))['questions']
+    easy = [q for q in easy if q['performance_id'] <= 3]
+    assert sorted(q['clip_start_seconds'] for q in easy) == [100, 130, 154]
+    assert all(q['listen_seconds'] == 120 for q in easy)
 
 
 def client(monkeypatch, **fakes):
@@ -65,7 +121,10 @@ def test_routes_validate_scores_and_report_small_pools(monkeypatch):
 
     api = client(monkeypatch, singer_round=fail)
     assert api.get('/api/quiz/taste/result', params=dict(energy=2, mood=0, origin=0, sound=0)).status_code == 422
+    assert api.get('/api/quiz/taste/result',
+                   params=dict(energy=0, mood=0, origin=0, sound=0, hikigatari=1.5)).status_code == 422
     assert api.get('/api/quiz/singer/round', params=dict(difficulty='extreme')).status_code == 422
+    assert api.get('/api/quiz/singer/round', params=dict(count=31)).status_code == 422
     response = api.get('/api/quiz/singer/round', params=dict(agency='Tiny'))
     assert response.status_code == 422 and response.json()['detail'] == 'not_enough_artists'
 
@@ -73,6 +132,7 @@ def test_routes_validate_scores_and_report_small_pools(monkeypatch):
 def test_round_route_returns_questions(monkeypatch):
     artist = dict(id=1, name='A', name_ko=None, avatar_url=None, agency=None)
     question = dict(performance_id=5, archive_id=6, video_id='abcdefghijk', start_seconds=60, end_seconds=None,
+                    clip_start_seconds=120, playback_end_seconds=160,
                     broadcast_at=None, song=dict(id=3, title='Song'), choices=[artist, {**artist, 'id': 2}],
                     answer_id=1)
     seen = {}
@@ -84,4 +144,7 @@ def test_round_route_returns_questions(monkeypatch):
     response = client(monkeypatch, singer_round=fake).get(
         '/api/quiz/singer/round', params=[('difficulty', 'hard'), ('agency', 'X'), ('agency', 'Y')])
     assert response.status_code == 200 and response.json()['questions'][0]['answer_id'] == 1
+    assert response.json()['questions'][0]['start_seconds'] == 60
+    assert response.json()['questions'][0]['clip_start_seconds'] == 120
+    assert response.json()['questions'][0]['playback_end_seconds'] == 160
     assert seen == dict(difficulty='hard', count=10, agencies=['X', 'Y'])

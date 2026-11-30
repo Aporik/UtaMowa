@@ -37,7 +37,46 @@ def test_tag_groups_weight_partial_matches():
     # genre=vocaloid + energy=calm: song 10 matches 1 of 2 groups, so it counts half
     result = svc.recommend(index(), tags=['vocaloid', 'calm'])
     assert result['items'][0]['artist_id'] == 1
-    assert svc._tag_weight(['vocaloid', 'upbeat'], svc._selected_groups(['vocaloid', 'calm'])) == 0.5
+    groups, hiki = svc._selected_groups(['vocaloid', 'calm'])
+    assert svc._matches(['vocaloid', 'upbeat'], groups) == 1 and len(groups) == 2 and not hiki
+
+
+def hiki_index():
+    # artist 1: 40 of 46 performances in 弾き語り streams; artist 2: 2 of 60
+    data = [(1, 10, 40, 36), (1, 11, 5, 4), (1, 12, 1, 0), (2, 11, 30, 2), (2, 12, 20, 0), (2, 10, 10, 0)]
+    rows = [dict(artist_id=a, name=f'A{a}', name_ko=None, agency=None, song_id=s, n=n, hiki=h)
+            for a, s, n, h in data]
+    return {**svc.build_index(rows, SONGS, TAGS), 'tag_source': 'test'}
+
+
+def test_hikigatari_badge_filter_and_score():
+    idx = hiki_index()
+    assert idx['profiles'][1]['hikigatari'] is True and idx['profiles'][1]['hikigatari_performances'] == 40
+    assert idx['profiles'][2]['hikigatari'] is False  # 2/52 is far under the badge share
+    assert idx['songs'][10]['hikigatari_count'] == 36
+    # Hikigatari alone ranks by the share of 弾き語り performances, across untagged songs too
+    alone = svc.recommend(idx, tags=['hikigatari'])
+    assert [item['artist_id'] for item in alone['items']][0] == 1 and alone['items'][0]['hikigatari']
+    assert alone['items'][0]['matched_performances'] == 40  # 弾き語り performances, not every play
+    # anime alone favours artist 2; adding hikigatari favours artist 1, who sings in 弾き語り streams
+    assert svc.recommend(idx, tags=['anime'])['items'][0]['artist_id'] == 2
+    both = svc.recommend(idx, tags=['anime', 'hikigatari'])
+    assert [item['artist_id'] for item in both['items']] == [1, 2]
+    assert both['items'][0]['score'] > both['items'][1]['score']
+    # Song list: songs sung in a 弾き語り stream, AND with other groups
+    assert svc.song_page(idx, tags=['hikigatari'])['total'] == 2
+    assert svc.song_page(idx, tags=['hikigatari', 'anime'])['total'] == 1
+    opts = {tag['value']: tag for tag in svc.options(idx)['tags']}
+    assert opts['hikigatari']['group'] == 'perform' and opts['hikigatari']['song_count'] == 2
+
+
+def test_cover_rows_count_hikigatari_titles():
+    rows, _, _ = svc.cover_count_rows(
+        [dict(cover_id=1, video_id='a' * 11, title='voc 弾き語り', artist_id=1, name='A1', name_ko=None,
+              agency=None),
+         dict(cover_id=2, video_id='b' * 11, title='voc', artist_id=1, name='A1', name_ko=None, agency=None)],
+        [dict(id=10, title_native='voc', title_latin=None, artists=['P'])], song_tags={10: ['vocaloid']})
+    assert rows == [dict(artist_id=1, name='A1', name_ko=None, agency=None, song_id=10, n=2, hiki=1)]
 
 
 def test_song_recommendation_and_agency_filter():
