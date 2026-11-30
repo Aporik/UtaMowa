@@ -30,6 +30,8 @@ npm install
 npm run dev
 ```
 
+한 번에 실행하려면 프로젝트 루트의 `dev.cmd`를 더블클릭하거나 `.\dev.cmd`(특정 화면: `.\dev.cmd /recommend`)를 실행한다. API·웹을 각각 별도 창으로 띄우고 준비되면 브라우저를 연다. 이미 사용 중인 포트는 건너뛰며 `.\dev.cmd stop`으로 둘 다 종료한다([scripts/dev.ps1](scripts/dev.ps1)).
+
 http://localhost:5174 에서 실제 API를 사용한다. API 없이 디자인만 확인하려면 `npm run dev:mock`(http://localhost:5175)을 쓴다. 자세한 내용은 [프론트 README](web/README.md)를 따른다.
 
 ## 실행 범위

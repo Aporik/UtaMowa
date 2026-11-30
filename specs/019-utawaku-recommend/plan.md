@@ -1,0 +1,12 @@
+# 우타와꾸 기반 아티스트 추천 설계
+
+- 집계: `app/repositories/utawaku_recommend.py`의 `SINGER_SONG_COUNTS_SQL`(아티스트×곡 가창 수)과 `SONGS_SQL`(곡명·원곡 가수). 서비스가 프로세스 메모리에 10분 캐시하며, 태그 파일이 바뀌면(수정 시각) 다시 만든다.
+- 점수: `app/services/utawaku_recommend.py` 순수 함수(`build_index`, `recommend`, `song_page`, `options`). 그룹 선택은 `_selected_groups`, 곡 가중치는 `_tag_weight`.
+- 계약: `app/schemas/utawaku_recommend.py`의 `TAGS`(값 → 그룹·표시명)와 응답 모델. 라우트는 `app/api/routers/read_api.py`(기존 API 키 의존성 공유).
+- 태그 자료: `app/resources/classification/utawaku_song_tags.json` — `{source, generated_on, items:[{song_id,title,tags}]}`. Pydantic으로 검증한다.
+- 태깅 파이프라인:
+  1. `scripts/export_utawaku_tag_batches.py` — 태그가 없는 곡을 가창 수 순으로 `outputs/utawaku-tagging/batch_NN.jsonl`에 나눈다(DB 읽기 전용).
+  2. 에이전트가 [태깅 지침](tagging-guide.md)대로 `batch_NN.result.jsonl`을 쓴다.
+  3. `scripts/merge_utawaku_tag_batches.py` — 순서·값·개수·충돌을 검증하고 목록에 합친다(`--dry-run`, `--fix`, `--replace`).
+- 화면: `web/src/pages/RecommendPage.vue`(장르로 추천·곡으로 추천 탭, 소속사), `web/src/components/RecommendTagPicker.vue`(API의 그룹 목록대로 줄을 그린다), `web/src/api/recommend.ts`. 라우트 `/recommend`, 주 메뉴 "추천".
+- 테스트: `tests/test_utawaku_recommend.py`(fixture, 실제 DB 없음).
