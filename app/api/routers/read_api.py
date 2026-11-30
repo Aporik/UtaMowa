@@ -6,13 +6,16 @@ from app.schemas.music_tags import GenreTag, MoodTag, MusicTagOptions
 from app.services.music_tags import MusicTagCatalogUnavailable, options as music_tag_options
 from typing import Annotated
 from pydantic import Field
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from sqlalchemy.orm import Session
 from app.core.security import require_api_key
 from app.db.catalog_session import get_catalog_session
 from app.services.catalog_read import CatalogRead
 from app.schemas.read_models import ArtistRead, LiveRead, SearchRead, Page, StatisticsRead, ConcertRead
 from app.schemas.read_models import CatalogAlbumRead, CatalogLyricsRead, CoverRead, LiveStreamRead, StreamGroupRead
+from app.schemas.utawaku_recommend import (ArtistUtawakuProfile, RecommendMode, RecommendOptions, RecommendResult,
+                                           RecommendSongPage, RecommendSource, UtawakuTag)
+from app.services import utawaku_recommend
 
 router = APIRouter(tags=['frontend-read'],dependencies=[Depends(require_api_key)])
 def catalog(response: Response, session: Annotated[Session, Depends(get_catalog_session)]):
@@ -164,3 +167,53 @@ def concert(event_id:int,service:Catalog,response:Response):
     if value is None:
         raise HTTPException(404,'Concert not found')
     return finish(response,service,value)
+
+
+# Test stage: utawaku-based artist recommendation (read-only; tags are an unreviewed estimate list).
+def recommend_index(session, source='utawaku'):
+    try:
+        return utawaku_recommend.load_index(session, source)
+    except utawaku_recommend.TagCatalogUnavailable:
+        raise HTTPException(503, '우타와꾸 곡 장르 자료를 사용할 수 없습니다.') from None
+
+
+@router.get('/recommend/utawaku/options', response_model=RecommendOptions)
+def recommend_options(response: Response, session: Annotated[Session, Depends(get_catalog_session)],
+                      source: RecommendSource = 'utawaku'):
+    response.headers['Cache-Control'] = 'private, no-store'
+    return utawaku_recommend.options(recommend_index(session, source))
+
+
+@router.get('/recommend/utawaku/songs', response_model=RecommendSongPage)
+def recommend_songs(response: Response, session: Annotated[Session, Depends(get_catalog_session)],
+                    q: Annotated[str, Query(max_length=200)] = '',
+                    tags: Annotated[list[UtawakuTag] | None, Query(max_length=26)] = None,
+                    offset: Offset = 0, limit: Limit = 24, source: RecommendSource = 'utawaku'):
+    response.headers['Cache-Control'] = 'private, no-store'
+    return utawaku_recommend.song_page(recommend_index(session, source), q=q, tags=sorted(set(tags or [])),
+                                       offset=offset, limit=limit)
+
+
+@router.get('/recommend/utawaku/artists', response_model=RecommendResult)
+def recommend_artists(response: Response, session: Annotated[Session, Depends(get_catalog_session)],
+                      song_ids: Annotated[list[Annotated[int, Field(ge=1)]] | None, Query(max_length=30)] = None,
+                      tags: Annotated[list[UtawakuTag] | None, Query(max_length=26)] = None,
+                      agency: Annotated[str, Query(min_length=1, max_length=200)] = 'all',
+                      mode: RecommendMode = 'specialist', source: RecommendSource = 'utawaku',
+                      limit: Annotated[int, Query(ge=1, le=50)] = 12):
+    if not song_ids and not tags and mode != 'versatile':
+        raise HTTPException(422, '곡 또는 장르를 하나 이상 선택하세요.')
+    response.headers['Cache-Control'] = 'private, no-store'
+    return utawaku_recommend.recommend(recommend_index(session, source), song_ids=sorted(set(song_ids or [])),
+                                       tags=sorted(set(tags or [])), agency=agency, limit=limit, mode=mode)
+
+
+@router.get('/recommend/utawaku/artists/{artist_id}/profile', response_model=ArtistUtawakuProfile)
+def recommend_artist_profile(artist_id: Annotated[int, Path(ge=1)], response: Response,
+                             session: Annotated[Session, Depends(get_catalog_session)]):
+    """Feature tags from utawaku history, falling back to cover videos; ``available=false`` when both are small."""
+    response.headers['Cache-Control'] = 'private, no-store'
+    try:
+        return utawaku_recommend.artist_profile(session, artist_id)
+    except utawaku_recommend.TagCatalogUnavailable:
+        raise HTTPException(503, '우타와꾸 곡 장르 자료를 사용할 수 없습니다.') from None

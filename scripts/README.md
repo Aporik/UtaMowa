@@ -32,6 +32,7 @@ Re:AcT 신규 16개 채널의 과거 영상 수집 범위·진행 조회·재개
 | `discover_spotify_accounts.py` | 미연결 아티스트의 저장된 이름으로 Spotify 후보 조사. 기본 읽기 전용 보고서, `--apply`는 단일 정확 이름 후보만 계정·owner 연결·기존 수집 작업 등록. [이름 일치 연결](../docs/spotify-exact-name-discovery.md) |
 | `link_discography_youtube.py` | 공식 owner 채널 업로드 API와 곡명·버전·길이로 녹음별 영상 조사. 기본 보고서/미연결 URL 목록, `--apply`는 검증된 링크를 감사 이력과 함께 저장. [YouTube 연결 기준](../docs/discography-youtube-links.md) |
 | `music_jobs.py` | 신규 DB 음악 작업 요청 검증·등록·상태·취소·단일 실행·readiness. [2단계 계약](../docs/records/backend/backend-service-step-2-jobs.md), [YouTube URL/범위 지정 수집](../docs/records/backend/backend-service-step-3-youtube.md), [Spotify 계정 명시 수집](../docs/records/backend/backend-service-step-4-spotify.md). |
+| `dev.ps1` (루트 `dev.cmd`) | API 8000·웹 5174를 보이는 창으로 실행하고 브라우저를 연다. 사용 중인 포트는 건너뜀, `-Stop`/`dev.cmd stop`으로 종료. 수집 worker·봇은 시작하지 않음 |
 | `start-local.ps1` | 프로젝트 가상환경의 API 8000, 조회 웹 5174를 숨김 실행. 사용 중인 포트는 건너뜀 |
 | `register-local-startup.ps1` | Windows 로그인 시 `start-local.ps1`을 실행하는 예약 작업 등록 |
 | `migrate_catalog.py` | 새 DB 상태/계약 검사. `--apply`는 명시적 스키마 생성 |

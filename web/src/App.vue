@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
 import { ConfigProvider } from 'reka-ui'
-import { AudioLines, Heart } from '@lucide/vue'
+import { AudioLines, Heart, Sparkles } from '@lucide/vue'
 import CalendarIcon from '@/components/icons/CalendarIcon.vue'
 import CompassIcon from '@/components/icons/CompassIcon.vue'
 import HomeIcon from '@/components/icons/HomeIcon.vue'
@@ -33,6 +33,7 @@ const nav = [
   { title: '홈', href: '/', icon: HomeIcon },
   { title: '탐색', href: '/explore', icon: CompassIcon },
   { title: '월드컵', href: '/worldcup', icon: TrophyIcon },
+  { title: '추천', href: '/recommend', icon: Sparkles },
   { title: '퀴즈', href: '/quiz', icon: QuizIcon },
   { title: '멀티뷰', href: '/multiview', icon: MultiviewIcon },
   { title: '캘린더', href: '/calendar', icon: CalendarIcon },
@@ -41,7 +42,7 @@ const nav = [
 const active = computed(() =>
   ['/', '/search'].includes(route.path)
     ? '/'
-    : ['/calendar', '/settings', '/worldcup', '/quiz'].includes(route.path)
+    : ['/calendar', '/settings', '/worldcup', '/recommend', '/quiz'].includes(route.path)
       ? route.path
       : '/explore',
 )

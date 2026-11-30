@@ -29,6 +29,9 @@ import LiveCard from '@/components/LiveCard.vue'
 import ResourceState from '@/components/ResourceState.vue'
 import ConcertRow from '@/components/ConcertRow.vue'
 import ArtistStatistics from '@/components/ArtistStatistics.vue'
+import UtawakuTraits from '@/components/UtawakuTraits.vue'
+import { recommendApi } from '@/api/recommend'
+import { isMock } from '@/api/config'
 const route = useRoute()
 const router = useRouter()
 function readReturnState() {
@@ -140,6 +143,14 @@ const data = computed(() =>
     : null,
 )
 const spotifyGenres = computed(() => spotifyGenreLabels(data.value?.artist.spotify_genres))
+// Optional test-stage traits; a failure only hides them and never blocks the profile.
+const { data: utawakuProfile } = useResource(
+  (signal) =>
+    isMock || !/^[1-9]\d*$/.test(id.value)
+      ? Promise.resolve(null)
+      : recommendApi.profile(Number(id.value), signal).catch(() => null),
+  [id],
+)
 const upcoming = computed(() =>
   (data.value?.concerts ?? [])
     .filter((c) => !c.starts_at || c.starts_at.slice(0, 10) >= todayKey())
@@ -200,6 +211,12 @@ function returnToList() {
                 <Badge variant="outline">{{ genre }}</Badge>
               </li>
             </ul>
+            <UtawakuTraits
+              v-if="utawakuProfile?.available"
+              :feature-tags="utawakuProfile.feature_tags"
+              :balanced="utawakuProfile.balanced"
+              :label="utawakuProfile.source === 'cover' ? '커버' : '우타와꾸'"
+            />
             <div class="profile-links">
               <Button
                 v-for="link in data.artist.links"
