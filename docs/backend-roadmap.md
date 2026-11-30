@@ -27,6 +27,7 @@
   - 홈 최근 곡·즐겨찾기 캐러셀(PC·모바일 화면 검수 포함). [011](../specs/011-home-recent-songs/tasks.md)
   - 곡 월드컵 공개 랭킹 및 8강: 2026-11-29 운영 DB에 migration 009를 적용하고 오리지널·커버 랭킹 조회를 확인했다. 첫 실제 8강 완료 판의 저장과 집계 반영을 확인한다. [8강 운영 적용 기록](records/backend/worldcup-eight-2026-11-29.md)
   - 월드컵 소속사 복수 선택: 새 백엔드에 반복 `agency_names` 필터를 먼저 반영한 뒤 웹을 배포한다. [복수 선택 검증](records/backend/worldcup-agencies-2026-11-26.md)
+  - 퀴즈(취향 유형 테스트·누가 불렀게?): 로컬 검증만 완료. 편집 분류 218곡 검수, 답하는 동안 플레이어를 가리는 방식의 YouTube 약관 확인 후 배포한다. [퀴즈](quiz.md)
   - 오리지널 곡 목록의 발매 커버 제외(실데이터 2,471→2,141). [017](../specs/017-released-cover-exclusion/tasks.md)
   - 오리지널 곡 가사 등록·수정. FastAPI에 `LYRICS_EDITOR_KEY`를 설정하고 새 웹·API를 배포한 뒤 저장 경로를 확인한다. [가사 등록](original-lyrics.md#웹에서-등록수정), [016](../specs/016-original-lyrics-review/tasks.md)
   - 아티스트 상세 Spotify 장르(실데이터 저장 완료, 화면 검수 포함). [015](../specs/015-artist-spotify-genres/tasks.md)

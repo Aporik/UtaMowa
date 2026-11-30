@@ -10,6 +10,7 @@ import HomeIcon from '@/components/icons/HomeIcon.vue'
 import MultiviewIcon from '@/components/icons/MultiviewIcon.vue'
 import SettingsIcon from '@/components/icons/SettingsIcon.vue'
 import TrophyIcon from '@/components/icons/TrophyIcon.vue'
+import QuizIcon from '@/components/icons/QuizIcon.vue'
 import {
   Sidebar,
   SidebarContent,
@@ -32,6 +33,7 @@ const nav = [
   { title: '홈', href: '/', icon: HomeIcon },
   { title: '탐색', href: '/explore', icon: CompassIcon },
   { title: '월드컵', href: '/worldcup', icon: TrophyIcon },
+  { title: '퀴즈', href: '/quiz', icon: QuizIcon },
   { title: '멀티뷰', href: '/multiview', icon: MultiviewIcon },
   { title: '캘린더', href: '/calendar', icon: CalendarIcon },
   { title: '설정', href: '/settings', icon: SettingsIcon },
@@ -39,7 +41,7 @@ const nav = [
 const active = computed(() =>
   ['/', '/search'].includes(route.path)
     ? '/'
-    : ['/calendar', '/settings', '/worldcup'].includes(route.path)
+    : ['/calendar', '/settings', '/worldcup', '/quiz'].includes(route.path)
       ? route.path
       : '/explore',
 )
