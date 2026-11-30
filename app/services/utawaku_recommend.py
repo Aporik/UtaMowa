@@ -90,6 +90,8 @@ def build_index(count_rows, song_rows, tag_items, min_count=MIN_SINGER_PERFORMAN
             artist_id=row['artist_id'], name=row['name'], name_ko=row['name_ko'], agency=row['agency'],
             counts={}, hiki={}))
         singer['counts'][row['song_id']] = singer['counts'].get(row['song_id'], 0) + row['n']
+        if row.get('video_id'):  # cover source: a video to play for this (singer, song)
+            singer.setdefault('videos', {})[row['song_id']] = row['video_id']
         if row.get('hiki'):
             singer['hiki'][row['song_id']] = singer['hiki'].get(row['song_id'], 0) + row['hiki']
             song_hiki[row['song_id']] += row['hiki']
@@ -196,6 +198,7 @@ def cover_count_rows(cover_rows, song_names, title_tags=None, song_tags=None):
             name for name in (row['name'], row.get('name_ko'), row.get('name_latin'), *(row.get('aliases') or ()))
             if name and len(name) >= 2)
     resolved, pseudo, pseudo_keys, counts, hiki, info = {}, {}, {}, {}, Counter(), {}
+    latest: dict[tuple[int, int], tuple] = {}  # (singer, song) -> (published_at, video_id) of the newest cover
     matched = tagged_by_title = 0
     for row in cover_rows:
         cover_id = row['cover_id']
@@ -218,8 +221,13 @@ def cover_count_rows(cover_rows, song_names, title_tags=None, song_tags=None):
             key = (row['artist_id'], song_id)
             counts[key] = counts.get(key, 0) + 1
             hiki[key] += bool(HIKIGATARI_RE.search(row['title'] or ''))
+            stamp = (str(row.get('published_at') or ''), row.get('video_id') or '')
+            if row.get('video_id') and stamp > latest.get(key, ('', '')):
+                latest[key] = stamp
     rows = [dict(artist_id=aid, name=info[aid]['name'], name_ko=info[aid]['name_ko'], agency=info[aid]['agency'],
-                 song_id=sid, n=n, hiki=hiki[(aid, sid)]) for (aid, sid), n in counts.items()]
+                 song_id=sid, n=n, hiki=hiki[(aid, sid)])
+            | ({'video_id': latest[(aid, sid)][1]} if (aid, sid) in latest else {})
+            for (aid, sid), n in counts.items()]
     return rows, pseudo, dict(covers=len(resolved), matched_covers=matched, title_tagged_covers=tagged_by_title)
 
 
@@ -401,7 +409,8 @@ def recommend(index, *, song_ids=(), tags=(), agency='all', limit=12, mode='spec
             total_performances=singer['total'], matched_performances=matched,
             match_share=round(matched / singer['total'], 4), matched_song_count=len(uses),
             top_songs=[dict(song_id=sid, title=songs[sid]['title'], title_ko=songs[sid].get('title_ko'),
-                            artist_name=songs[sid]['artist_name'], count=n)
+                            artist_name=songs[sid]['artist_name'], count=n,
+                            video_id=singer.get('videos', {}).get(sid))
                        for sid, n in uses[:5]],
         ))
     items.sort(key=lambda item: (-item['score'], -item['matched_performances'], item['artist_id']))

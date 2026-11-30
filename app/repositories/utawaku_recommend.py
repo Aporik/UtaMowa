@@ -43,7 +43,8 @@ def songs(session, ids):
 # Cover videos credited to catalog singers, with the same visibility rules as the cover tab
 # (song_explore.explore kind='cover'). Covers carry no song_id; titles are matched in memory.
 
-COVER_ROWS_SQL = f"""WITH {COVER_CREDITS_CTE} SELECT c.id cover_id,v.platform_video_id video_id,v.title,a.id artist_id,a.name_native name,
+COVER_ROWS_SQL = f"""WITH {COVER_CREDITS_CTE} SELECT c.id cover_id,v.platform_video_id video_id,v.title,v.published_at,
+    a.id artist_id,a.name_native name,
     a.name_ko,g.name_native agency,a.name_latin,
     ARRAY(SELECT al.alias FROM artist_aliases al WHERE al.artist_id=a.id) aliases
   FROM covers c JOIN videos v ON v.id=c.video_id

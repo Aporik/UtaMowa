@@ -122,6 +122,7 @@ class RecommendedSongUse(BaseModel):
     title_ko: str | None = None
     artist_name: str
     count: int
+    video_id: str | None = Field(default=None, description='커버 기준: 이 아티스트의 해당 곡 최신 커버 영상 YouTube ID')
 
 
 RecommendMode = Literal['specialist', 'versatile']

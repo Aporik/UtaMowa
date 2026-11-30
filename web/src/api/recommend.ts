@@ -94,6 +94,8 @@ export interface RecommendedArtist {
     title_ko?: string | null
     artist_name: string
     count: number
+    /** Cover source: newest cover video of this song by the artist */
+    video_id?: string | null
   }[]
   feature_tags: FeatureTag[]
   balanced: boolean

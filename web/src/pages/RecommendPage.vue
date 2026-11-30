@@ -8,6 +8,7 @@ import {
   Check,
   ChevronDown,
   ListMusic,
+  Play,
   Search,
   Tags,
   X,
@@ -16,6 +17,7 @@ import { api } from '@/api/client'
 import type { Artist } from '@/api/types'
 import {
   recommendApi,
+  type RecommendedArtist,
   type RecommendMode,
   type RecommendSong,
   type RecommendSource,
@@ -34,6 +36,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Progress } from '@/components/ui/progress'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import QuizClipDialog, { type QuizClipTarget } from '@/components/QuizClipDialog.vue'
 import RecommendTagPicker from '@/components/RecommendTagPicker.vue'
 import UtawakuTraits from '@/components/UtawakuTraits.vue'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -159,6 +162,32 @@ const {
 )
 const percent = (value: number) => `${Math.round(value * 100)}%`
 const countUnit = computed(() => (source.value === 'cover' ? '개' : '회'))
+// Matched songs: utawaku links to the setlist search; a cover with a video plays in a dialog.
+type SongUse = RecommendedArtist['top_songs'][number]
+const coverClip = ref<QuizClipTarget | null>(null)
+function songUseProps(song: SongUse, item: RecommendedArtist) {
+  if (source.value === 'utawaku')
+    return { to: songSearchTarget(song.song_id, song.title, item.artist_id) }
+  if (!song.video_id) return {}
+  return {
+    type: 'button',
+    'aria-label': `${displayName(item.name, item.name_ko)}의 ${song.title} 커버 재생`,
+    onClick: () => {
+      coverClip.value = {
+        title: displayName(song.title, song.title_ko),
+        subtitle: [
+          displayName(item.name, item.name_ko),
+          song.artist_name && `원곡 ${song.artist_name}`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        archiveId: null,
+        videoId: song.video_id!,
+        start: 0,
+      }
+    },
+  }
+}
 const resultsTitle = useTemplateRef('resultsTitle')
 function goToResults() {
   resultsTitle.value?.focus({ preventScroll: true })
@@ -504,8 +533,8 @@ function songSearchTarget(songId: number, title: string, artistId: number) {
                   <ul v-if="item.top_songs.length" class="recommend-uses">
                     <li v-for="song in item.top_songs.slice(0, 2)" :key="song.song_id">
                       <component
-                        :is="source === 'utawaku' ? RouterLink : 'span'"
-                        :to="songSearchTarget(song.song_id, song.title, item.artist_id)"
+                        :is="source === 'utawaku' ? RouterLink : song.video_id ? 'button' : 'span'"
+                        v-bind="songUseProps(song, item)"
                         class="recommend-song-use"
                         :title="
                           [displayName(song.title, song.title_ko), song.artist_name]
@@ -515,6 +544,7 @@ function songSearchTarget(songId: number, title: string, artistId: number) {
                       >
                         <span class="truncate">{{ displayName(song.title, song.title_ko) }}</span>
                         <ArrowUpRight v-if="source === 'utawaku'" aria-hidden="true" />
+                        <Play v-else-if="song.video_id" aria-hidden="true" />
                       </component>
                       <span v-if="source !== 'cover'" class="recommend-count">
                         {{ song.count }}{{ countUnit }}
@@ -537,8 +567,10 @@ function songSearchTarget(songId: number, title: string, artistId: number) {
                     <ul v-if="item.top_songs.length > 2" class="recommend-uses">
                       <li v-for="song in item.top_songs.slice(2)" :key="song.song_id">
                         <component
-                          :is="source === 'utawaku' ? RouterLink : 'span'"
-                          :to="songSearchTarget(song.song_id, song.title, item.artist_id)"
+                          :is="
+                            source === 'utawaku' ? RouterLink : song.video_id ? 'button' : 'span'
+                          "
+                          v-bind="songUseProps(song, item)"
                           class="recommend-song-use"
                           :title="
                             [displayName(song.title, song.title_ko), song.artist_name]
@@ -548,6 +580,8 @@ function songSearchTarget(songId: number, title: string, artistId: number) {
                         >
                           <span class="truncate">{{ displayName(song.title, song.title_ko) }}</span>
                           <ArrowUpRight v-if="source === 'utawaku'" aria-hidden="true" />
+                          <Play v-else-if="song.video_id" aria-hidden="true" />
+                          <Play v-else-if="song.video_id" aria-hidden="true" />
                         </component>
                         <span v-if="source !== 'cover'" class="recommend-count">
                           {{ song.count }}{{ countUnit }}
@@ -562,6 +596,7 @@ function songSearchTarget(songId: number, title: string, artistId: number) {
         </ResourceState>
       </section>
     </div>
+    <QuizClipDialog :clip="coverClip" @close="coverClip = null" />
   </div>
 </template>
 
@@ -774,7 +809,11 @@ function songSearchTarget(songId: number, title: string, artistId: number) {
   max-width: 100%;
   border-radius: var(--radius);
 }
-.recommend-song-use:is(:hover, :focus-visible):any-link {
+button.recommend-song-use {
+  cursor: pointer;
+  text-align: left;
+}
+.recommend-song-use:is(:hover, :focus-visible):is(:any-link, button) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

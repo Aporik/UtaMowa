@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Plays one setlist moment (archive video from the song's start time) in a dialog.
+// Plays one setlist moment (archive video from the song's start time) or a cover video in a dialog.
 import { computed } from 'vue'
 import { ArrowUpRight } from '@lucide/vue'
 import { clipEmbedUrl } from '@/api/quiz'
@@ -15,7 +15,8 @@ import { Button } from '@/components/ui/button'
 export interface QuizClipTarget {
   title: string
   subtitle: string
-  archiveId: number
+  /** Setlist archive for the "이 방송 세트리스트" link; null for a cover video */
+  archiveId: number | null
   videoId: string
   start: number
 }
@@ -47,7 +48,7 @@ const src = computed(() => (props.clip ? clipEmbedUrl(props.clip.videoId, props.
           referrerpolicy="strict-origin-when-cross-origin"
         />
       </div>
-      <div v-if="clip" class="flex justify-end p-4">
+      <div v-if="clip?.archiveId" class="flex justify-end p-4">
         <Button as-child variant="outline" size="sm">
           <RouterLink :to="`/lives/${clip.archiveId}`" @click="emit('close')">
             이 방송 세트리스트

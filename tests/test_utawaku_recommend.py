@@ -72,11 +72,15 @@ def test_hikigatari_badge_filter_and_score():
 
 def test_cover_rows_count_hikigatari_titles():
     rows, _, _ = svc.cover_count_rows(
-        [dict(cover_id=1, video_id='a' * 11, title='voc 弾き語り', artist_id=1, name='A1', name_ko=None,
+        [dict(cover_id=1, video_id='a' * 11, title='voc 弾き語り', published_at='2026-05-01', artist_id=1, name='A1', name_ko=None,
               agency=None),
-         dict(cover_id=2, video_id='b' * 11, title='voc', artist_id=1, name='A1', name_ko=None, agency=None)],
+         dict(cover_id=2, video_id='b' * 11, title='voc', published_at='2025-01-01', artist_id=1, name='A1', name_ko=None,
+              agency=None)],
         [dict(id=10, title_native='voc', title_latin=None, artists=['P'])], song_tags={10: ['vocaloid']})
-    assert rows == [dict(artist_id=1, name='A1', name_ko=None, agency=None, song_id=10, n=2, hiki=1)]
+    assert rows == [dict(artist_id=1, name='A1', name_ko=None, agency=None, song_id=10, n=2, hiki=1,
+                         video_id='a' * 11)]
+    idx = {**svc.build_index(rows * 4, SONGS[:1], TAGS, min_count=8, source='cover'), 'tag_source': 'test'}
+    assert svc.recommend(idx, tags=['vocaloid'])['items'][0]['top_songs'][0]['video_id'] == 'a' * 11
 
 
 def test_song_recommendation_and_agency_filter():
