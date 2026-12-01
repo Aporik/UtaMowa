@@ -208,7 +208,6 @@ function songSearchTarget(songId: number, title: string, artistId: number) {
     <header class="page-heading">
       <div class="recommend-title">
         <h1>아티스트 추천</h1>
-        <Badge variant="outline">테스트</Badge>
       </div>
       <p>좋아하는 장르나 곡으로 아티스트를 찾아보세요.</p>
     </header>
