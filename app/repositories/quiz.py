@@ -7,7 +7,9 @@ from sqlalchemy import text
 
 from app.repositories.utawaku_recommend import HIKIGATARI_PATTERN
 
-# A performance credited to exactly one catalog artist, in a visible archive.
+# A performance sung by exactly one catalog artist, in a visible archive. A credit for a group the
+# singer belongs to does not count as a second singer: unit streams record a member's solo as
+# "group + member" (e.g. HONK THE HORN + MOCO).
 SINGLE_SINGER = """FROM performances p
  JOIN performance_artists pa ON pa.performance_id=p.id
  JOIN artists a ON a.id=pa.artist_id AND a.archived_at IS NULL AND a.show_in_catalog
@@ -15,7 +17,9 @@ SINGLE_SINGER = """FROM performances p
  JOIN videos v ON v.id=l.video_id AND v.archived_at IS NULL
  WHERE p.archived_at IS NULL AND p.song_id IS NOT NULL
    AND NOT EXISTS(SELECT 1 FROM performance_artists other
-                  WHERE other.performance_id=p.id AND other.artist_id<>pa.artist_id)"""
+                  WHERE other.performance_id=p.id AND other.artist_id<>pa.artist_id
+                    AND NOT EXISTS(SELECT 1 FROM artist_group_members gm
+                                   WHERE gm.group_id=other.artist_id AND gm.member_id=pa.artist_id))"""
 # Same crediting as utawaku_recommend.SINGER_SONG_COUNTS_SQL.
 CREDITED = """FROM performances p
  JOIN live_archives l ON l.id=p.archive_id AND l.archived_at IS NULL
