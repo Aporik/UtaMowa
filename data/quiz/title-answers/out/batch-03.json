@@ -1,0 +1,872 @@
+[
+ {
+  "recording_id": 8540,
+  "title": "廻転コースター",
+  "clean_title": "廻転コースター",
+  "ko_translation": "회전 코스터",
+  "ko_reading": "카이텐 코스타",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8618,
+  "title": "彷徨フォーエバー",
+  "clean_title": "彷徨フォーエバー",
+  "ko_translation": "방황 포에버",
+  "ko_reading": "호코 포에바",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8203,
+  "title": "新世界ピグマリオン",
+  "clean_title": "新世界ピグマリオン",
+  "ko_translation": "신세계 피그말리온",
+  "ko_reading": "신세카이 피구마리온",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7557,
+  "title": "永遠メランコリー",
+  "clean_title": "永遠メランコリー",
+  "ko_translation": "영원 멜랑콜리",
+  "ko_reading": "에이엔 메란코리",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8544,
+  "title": "無窮プラトニック",
+  "clean_title": "無窮プラトニック",
+  "ko_translation": "무궁 플라토닉",
+  "ko_reading": "무큐 푸라토닉쿠",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7543,
+  "title": "熱愛フローズン",
+  "clean_title": "熱愛フローズン",
+  "ko_translation": "열애 프로즌",
+  "ko_reading": "네츠아이 후로즌",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8205,
+  "title": "物換星移カタルシス",
+  "clean_title": "物換星移カタルシス",
+  "ko_translation": "물환성이 카타르시스",
+  "ko_reading": "붓칸세이이 카타루시스",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8531,
+  "title": "純情エトワール",
+  "clean_title": "純情エトワール",
+  "ko_translation": "순정 에투알",
+  "ko_reading": "준조 에토와루",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8612,
+  "title": "錯綜リフレクション",
+  "clean_title": "錯綜リフレクション",
+  "ko_translation": "착종 리플렉션",
+  "ko_reading": "삿소 리후렉숀",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7732,
+  "title": "革命バーチャルリアリティ - 覚醒 ver.",
+  "clean_title": "革命バーチャルリアリティ - 覚醒 ver.",
+  "ko_translation": "혁명 버추얼 리얼리티 - 각성 ver.",
+  "ko_reading": "카쿠메이 바차루 리아리티 카쿠세이 버전",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9628,
+  "title": "Bell Ringer",
+  "clean_title": "Bell Ringer",
+  "ko_translation": "종 치는 사람",
+  "ko_reading": "벨 링어",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9630,
+  "title": "Dear",
+  "clean_title": "Dear",
+  "ko_translation": "친애하는",
+  "ko_reading": "디어",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9637,
+  "title": "EX MACHINA",
+  "clean_title": "EX MACHINA",
+  "ko_translation": "엑스 마키나",
+  "ko_reading": "엑스 마키나",
+  "aliases": [],
+  "note": "데우스 엑스 마키나에서 온 말로 추정"
+ },
+ {
+  "recording_id": 9636,
+  "title": "Eclipse",
+  "clean_title": "Eclipse",
+  "ko_translation": "이클립스",
+  "ko_reading": "이클립스",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9624,
+  "title": "MACH",
+  "clean_title": "MACH",
+  "ko_translation": null,
+  "ko_reading": "마하",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9626,
+  "title": "NO MORE!!",
+  "clean_title": "NO MORE!!",
+  "ko_translation": "더는 안 돼!!",
+  "ko_reading": "노 모어",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9631,
+  "title": "RAMPAGE",
+  "clean_title": "RAMPAGE",
+  "ko_translation": "난동",
+  "ko_reading": "램페이지",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9640,
+  "title": "RISE",
+  "clean_title": "RISE",
+  "ko_translation": "솟아오르다",
+  "ko_reading": "라이즈",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9634,
+  "title": "RISE (2022 ver.)",
+  "clean_title": "RISE (2022 ver.)",
+  "ko_translation": "솟아오르다 (2022 ver.)",
+  "ko_reading": "라이즈 (2022 ver.)",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9635,
+  "title": "Revelation",
+  "clean_title": "Revelation",
+  "ko_translation": "계시",
+  "ko_reading": "레벌레이션",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9639,
+  "title": "VERSUS",
+  "clean_title": "VERSUS",
+  "ko_translation": "대(對)",
+  "ko_reading": "버서스",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9625,
+  "title": "WINGS",
+  "clean_title": "WINGS",
+  "ko_translation": "날개",
+  "ko_reading": "윙스",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9638,
+  "title": "ignition",
+  "clean_title": "ignition",
+  "ko_translation": "점화",
+  "ko_reading": "이그니션",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9632,
+  "title": "メイビス",
+  "clean_title": "メイビス",
+  "ko_translation": null,
+  "ko_reading": "메이비스",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9627,
+  "title": "一閃",
+  "clean_title": "一閃",
+  "ko_translation": "일섬",
+  "ko_reading": "잇센",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9623,
+  "title": "放-HANATE-",
+  "clean_title": "放-HANATE-",
+  "ko_translation": "방-HANATE-",
+  "ko_reading": "하나테",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9629,
+  "title": "羽化",
+  "clean_title": "羽化",
+  "ko_translation": "우화",
+  "ko_reading": "우카",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7924,
+  "title": "Day Opener",
+  "clean_title": "Day Opener",
+  "ko_translation": "하루의 시작",
+  "ko_reading": "데이 오프너",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7917,
+  "title": "Don't Call It a Night!!",
+  "clean_title": "Don't Call It a Night!!",
+  "ko_translation": "이걸 밤이라 부르지 마!!",
+  "ko_reading": "돈트 콜 잇 어 나이트",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7916,
+  "title": "NOVA",
+  "clean_title": "NOVA",
+  "ko_translation": "신성",
+  "ko_reading": "노바",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7919,
+  "title": "No Reset",
+  "clean_title": "No Reset",
+  "ko_translation": "리셋은 없다",
+  "ko_reading": "노 리셋",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7920,
+  "title": "OVERLAY",
+  "clean_title": "OVERLAY",
+  "ko_translation": "오버레이",
+  "ko_reading": "오버레이",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7918,
+  "title": "RUNWAY",
+  "clean_title": "RUNWAY",
+  "ko_translation": "런웨이",
+  "ko_reading": "런웨이",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7923,
+  "title": "accompany",
+  "clean_title": "accompany",
+  "ko_translation": "동행하다",
+  "ko_reading": "어컴퍼니",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7921,
+  "title": "closer",
+  "clean_title": "closer",
+  "ko_translation": "더 가까이",
+  "ko_reading": "클로저",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7922,
+  "title": "宿命",
+  "clean_title": "宿命",
+  "ko_translation": "숙명",
+  "ko_reading": "슈쿠메이",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9867,
+  "title": "Blue Departure",
+  "clean_title": "Blue Departure",
+  "ko_translation": "푸른 출발",
+  "ko_reading": "블루 디파처",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9893,
+  "title": "Blue Knots",
+  "clean_title": "Blue Knots",
+  "ko_translation": "푸른 매듭",
+  "ko_reading": "블루 놋츠",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9853,
+  "title": "Echoes Calling",
+  "clean_title": "Echoes Calling",
+  "ko_translation": "부르는 메아리",
+  "ko_reading": "에코스 콜링",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10107,
+  "title": "F2F",
+  "clean_title": "F2F",
+  "ko_translation": null,
+  "ko_reading": "에프투에프",
+  "aliases": [
+   "페이스 투 페이스"
+  ],
+  "note": "Face to Face 줄임으로 추정"
+ },
+ {
+  "recording_id": 9836,
+  "title": "Floraflyra",
+  "clean_title": "Floraflyra",
+  "ko_translation": null,
+  "ko_reading": "플로라플리라",
+  "aliases": [],
+  "note": "조어로 보임"
+ },
+ {
+  "recording_id": 9832,
+  "title": "Fragment of Love",
+  "clean_title": "Fragment of Love",
+  "ko_translation": "사랑의 조각",
+  "ko_reading": "프래그먼트 오브 러브",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9902,
+  "title": "Imaginary Arcadia",
+  "clean_title": "Imaginary Arcadia",
+  "ko_translation": "상상 속의 아르카디아",
+  "ko_reading": "이매지너리 아케이디아",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9871,
+  "title": "Radiant Eyes",
+  "clean_title": "Radiant Eyes",
+  "ko_translation": "빛나는 눈",
+  "ko_reading": "래디언트 아이즈",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9858,
+  "title": "Sinking in the Rain",
+  "clean_title": "Sinking in the Rain",
+  "ko_translation": "빗속에 가라앉다",
+  "ko_reading": "싱킹 인 더 레인",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9856,
+  "title": "Smiles Left Behind",
+  "clean_title": "Smiles Left Behind",
+  "ko_translation": "남겨진 미소",
+  "ko_reading": "스마일즈 레프트 비하인드",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9667,
+  "title": "[dai×nayuta]  ずっと、ふたり。[オリジナルMV]",
+  "clean_title": "ずっと、ふたり。",
+  "ko_translation": "계속, 둘이서.",
+  "ko_reading": "즛토 후타리",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9666,
+  "title": "[オリジナルMV] スティーラー [とんかつぺんぎん - Tonkatsu Penguin]",
+  "clean_title": "スティーラー",
+  "ko_translation": "스틸러",
+  "ko_reading": "스티라",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9861,
+  "title": "determinism [機械仕掛けのココロ]",
+  "clean_title": "determinism [機械仕掛けのココロ]",
+  "ko_translation": "결정론 [기계장치의 마음]",
+  "ko_reading": "디터미니즘 [키카이지카케노 코코로]",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9999,
+  "title": "divergence ―ゆめみるふたり―",
+  "clean_title": "divergence ―ゆめみるふたり―",
+  "ko_translation": "발산 ―꿈꾸는 두 사람―",
+  "ko_reading": "디버전스 ―유메미루 후타리―",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9865,
+  "title": "until my last breath [生きる証を]",
+  "clean_title": "until my last breath [生きる証を]",
+  "ko_translation": "마지막 숨이 다할 때까지 [살아가는 증거를]",
+  "ko_reading": "언틸 마이 라스트 브레스 [이키루 아카시오]",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9696,
+  "title": "【オリジナルMV】Decillion Encounter / nayuta",
+  "clean_title": "Decillion Encounter",
+  "ko_translation": "데실리언 조우",
+  "ko_reading": "데실리언 인카운터",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9838,
+  "title": "ひとひらを紡いで",
+  "clean_title": "ひとひらを紡いで",
+  "ko_translation": "한 조각을 자아내어",
+  "ko_reading": "히토히라오 츠무이데",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10014,
+  "title": "サクラドライヴ (feat. めらみぽっぷ)",
+  "clean_title": "サクラドライヴ",
+  "ko_translation": "사쿠라 드라이브",
+  "ko_reading": "사쿠라 도라이부",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9997,
+  "title": "君を掬う",
+  "clean_title": "君を掬う",
+  "ko_translation": "너를 건져 올리다",
+  "ko_reading": "키미오 스쿠우",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9824,
+  "title": "心象体温",
+  "clean_title": "心象体温",
+  "ko_translation": "심상 체온",
+  "ko_reading": "신쇼타이온",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9869,
+  "title": "星掬い",
+  "clean_title": "星掬い",
+  "ko_translation": "별 건지기",
+  "ko_reading": "호시스쿠이",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9830,
+  "title": "汝、不可逆を倒せ",
+  "clean_title": "汝、不可逆を倒せ",
+  "ko_translation": "그대여, 불가역을 쓰러뜨려라",
+  "ko_reading": "나지 후카갸쿠오 타오세",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9883,
+  "title": "白日より淡く",
+  "clean_title": "白日より淡く",
+  "ko_translation": "백일보다 옅게",
+  "ko_reading": "하쿠지츠요리 아와쿠",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10009,
+  "title": "空に架かる君の声。 (feat. nameless, *菜乃, ろん, こばと, F9 & のぞむ)",
+  "clean_title": "空に架かる君の声。",
+  "ko_translation": "하늘에 걸린 너의 목소리.",
+  "ko_reading": "소라니 카카루 키미노 코에",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10005,
+  "title": "追想の先へ",
+  "clean_title": "追想の先へ",
+  "ko_translation": "추억의 저편으로",
+  "ko_reading": "츠이소노 사키에",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9852,
+  "title": "遠くなる君",
+  "clean_title": "遠くなる君",
+  "ko_translation": "멀어지는 너",
+  "ko_reading": "토오쿠나루 키미",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9876,
+  "title": "風が吹いたら",
+  "clean_title": "風が吹いたら",
+  "ko_translation": "바람이 불면",
+  "ko_reading": "카제가 후이타라",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9709,
+  "title": "Reboot of Mine",
+  "clean_title": "Reboot of Mine",
+  "ko_translation": "나의 재부팅",
+  "ko_reading": "리부트 오브 마인",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7164,
+  "title": "Romantica",
+  "clean_title": "Romantica",
+  "ko_translation": null,
+  "ko_reading": "로맨티카",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7162,
+  "title": "loosey",
+  "clean_title": "loosey",
+  "ko_translation": null,
+  "ko_reading": "루시",
+  "aliases": [
+   "루지"
+  ],
+  "note": "loosey 읽기 불확실"
+ },
+ {
+  "recording_id": 7161,
+  "title": "遊泳",
+  "clean_title": "遊泳",
+  "ko_translation": "유영",
+  "ko_reading": "유에이",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7163,
+  "title": "音を浮かべて",
+  "clean_title": "音を浮かべて",
+  "ko_translation": "소리를 띄워",
+  "ko_reading": "오토오 우카베테",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10171,
+  "title": "それがいいよ",
+  "clean_title": "それがいいよ",
+  "ko_translation": "그게 좋아",
+  "ko_reading": "소레가 이이요",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10172,
+  "title": "また、月の下で",
+  "clean_title": "また、月の下で",
+  "ko_translation": "다시, 달 아래에서",
+  "ko_reading": "마타 츠키노 시타데",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10174,
+  "title": "グレーアウト",
+  "clean_title": "グレーアウト",
+  "ko_translation": "그레이아웃",
+  "ko_reading": "구레아우토",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10182,
+  "title": "チリツモレーション",
+  "clean_title": "チリツモレーション",
+  "ko_translation": null,
+  "ko_reading": "치리츠모레숀",
+  "aliases": [],
+  "note": "조어로 보임"
+ },
+ {
+  "recording_id": 10169,
+  "title": "白椿",
+  "clean_title": "白椿",
+  "ko_translation": "흰 동백",
+  "ko_reading": "시로츠바키",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10164,
+  "title": "night whisper",
+  "clean_title": "night whisper",
+  "ko_translation": "밤의 속삭임",
+  "ko_reading": "나이트 위스퍼",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10567,
+  "title": "クロニックヒロイン",
+  "clean_title": "クロニックヒロイン",
+  "ko_translation": "크로닉 히로인",
+  "ko_reading": "쿠로닉쿠 히로인",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10569,
+  "title": "リリオペ",
+  "clean_title": "リリオペ",
+  "ko_translation": null,
+  "ko_reading": "리리오페",
+  "aliases": [],
+  "note": "조어(약칭)로 보임"
+ },
+ {
+  "recording_id": 10568,
+  "title": "剪定、ゼラニウムの行く末",
+  "clean_title": "剪定、ゼラニウムの行く末",
+  "ko_translation": "전정, 제라늄의 앞날",
+  "ko_reading": "센테이 제라니우무노 유쿠스에",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9687,
+  "title": "Shining at dawn / よしか⁂ 【Official MV】",
+  "clean_title": "Shining at dawn",
+  "ko_translation": "새벽에 빛나다",
+  "ko_reading": "샤이닝 앳 던",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9686,
+  "title": "カモミールに踊って / よしか⁂ 【Official MV】",
+  "clean_title": "カモミールに踊って",
+  "ko_translation": "카모마일에 맞춰 춤춰",
+  "ko_reading": "카모미루니 오돗테",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9688,
+  "title": "シング・サイン・シンフォニー / よしか⁂ 【Official MV】",
+  "clean_title": "シング・サイン・シンフォニー",
+  "ko_translation": "노래, 신호, 교향곡",
+  "ko_reading": "싱구 사인 신포니",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9685,
+  "title": "命巡 / よしか⁂ 【Official MV】",
+  "clean_title": "命巡",
+  "ko_translation": "생명 순환",
+  "ko_reading": "이노치메구리",
+  "aliases": [],
+  "note": "命巡 읽기 불확실"
+ },
+ {
+  "recording_id": 10574,
+  "title": "Canopus",
+  "clean_title": "Canopus",
+  "ko_translation": null,
+  "ko_reading": "카노푸스",
+  "aliases": [
+   "카노퍼스"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 10575,
+  "title": "しあわせのおくすり",
+  "clean_title": "しあわせのおくすり",
+  "ko_translation": "행복의 약",
+  "ko_reading": "시아와세노 오쿠스리",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10573,
+  "title": "ホシノ☆カケラ",
+  "clean_title": "ホシノ☆カケラ",
+  "ko_translation": "별의 조각",
+  "ko_reading": "호시노 카케라",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8705,
+  "title": "Break through",
+  "clean_title": "Break through",
+  "ko_translation": "돌파",
+  "ko_reading": "브레이크 스루",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8707,
+  "title": "ぐるぐる",
+  "clean_title": "ぐるぐる",
+  "ko_translation": "빙글빙글",
+  "ko_reading": "구루구루",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8706,
+  "title": "諦めることを諦めたい",
+  "clean_title": "諦めることを諦めたい",
+  "ko_translation": "포기하는 것을 포기하고 싶어",
+  "ko_reading": "아키라메루 코토오 아키라메타이",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8710,
+  "title": "ひかげぼっこ",
+  "clean_title": "ひかげぼっこ",
+  "ko_translation": "그늘 쬐기",
+  "ko_reading": "히카게봇코",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7187,
+  "title": "Notes of Color",
+  "clean_title": "Notes of Color",
+  "ko_translation": "색의 음표",
+  "ko_reading": "노츠 오브 컬러",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7191,
+  "title": "You're Notes",
+  "clean_title": "You're Notes",
+  "ko_translation": "너의 음표",
+  "ko_reading": "유어 노츠",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 6350,
+  "title": "いつから僕は息をして",
+  "clean_title": "いつから僕は息をして",
+  "ko_translation": "언제부터 나는 숨을 쉬고",
+  "ko_reading": "이츠카라 보쿠와 이키오 시테",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7185,
+  "title": "僕は僕の速さで",
+  "clean_title": "僕は僕の速さで",
+  "ko_translation": "나는 나의 속도로",
+  "ko_reading": "보쿠와 보쿠노 하야사데",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7192,
+  "title": "執着駅",
+  "clean_title": "執着駅",
+  "ko_translation": "집착역",
+  "ko_reading": "슈차쿠에키",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7188,
+  "title": "夢に溺れる。",
+  "clean_title": "夢に溺れる。",
+  "ko_translation": "꿈에 빠지다.",
+  "ko_reading": "유메니 오보레루",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7197,
+  "title": "夢の中で愛して",
+  "clean_title": "夢の中で愛して",
+  "ko_translation": "꿈속에서 사랑해줘",
+  "ko_reading": "유메노 나카데 아이시테",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7189,
+  "title": "愛を紡ぐ。",
+  "clean_title": "愛を紡ぐ。",
+  "ko_translation": "사랑을 자아내다.",
+  "ko_reading": "아이오 츠무구",
+  "aliases": [],
+  "note": null
+ }
+]

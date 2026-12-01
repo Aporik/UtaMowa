@@ -39,7 +39,8 @@ API는 기본 8000, 프론트는 http://localhost:5174 이다. `web/.env.local`�
 | GET /search/performers?q=... | 전체 검색 결과의 공개 가창자 선택지. [곡 탐색](song-exploration.md) |
 | GET /explore/songs, /explore/song-performers | 우타와꾸·커버·오리지널 곡 탐색. 홈 최근 곡·즐겨찾기 캐러셀·아티스트 오리지널 탭도 이 경로를 쓴다(`published_only`). [곡 탐색](song-exploration.md) |
 | POST /worldcup/results, GET /worldcup/stats, GET /worldcup/pool-summary | 월드컵 결과 저장, 곡별 통계, 설정용 곡 수 요약(오리지널·커버). [월드컵](worldcup.md) |
-| GET /quiz/taste/result, /quiz/singer/pool, /quiz/singer/round | 취향 유형 결과, 누가 불렀게 출제 범위·문제(저장 없음). [퀴즈](quiz.md) |
+| GET /quiz/rooms/pool, WebSocket /quiz/rooms/ws | 같이 맞추기(베타): MV 오리지널 곡 수, 방 만들기·입장·진행 메시지. 방은 API 프로세스 메모리에만 있고 저장하지 않는다. 로컬 전용 베타라 `QUIZ_ROOMS_ENABLED=true`가 아니면 404·연결 거부다. 웹 서버는 이 WebSocket 경로만 API 키를 붙여 전달한다. [020](../specs/020-quiz-rooms/spec.md) |
+| GET /quiz/taste/result, /quiz/singer/pool, /quiz/singer/round | 취향 유형 결과, 누가 불렀게 출제 범위·문제(우타와꾸·커버곡 유형, 저장 없음). [퀴즈](quiz.md) |
 | GET /explore/music-tags | 오리지널 장르·분위기 태그. [음악 분류](original-music-tags.md) |
 | GET /streams, /stream-groups | 아래 [생방송 멀티뷰](#생방송-멀티뷰) |
 | GET /concerts | 보관/취소 제외 공연. `artist_id`, `start`(포함), `end`(제외) 선택 필터 |

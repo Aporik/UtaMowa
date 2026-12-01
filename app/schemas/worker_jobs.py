@@ -24,13 +24,25 @@ class YouTubePoll(Payload):
     backfill_video_ids: list[Annotated[str, Field(pattern=r'^[A-Za-z0-9_-]{11}$')]] = Field(default_factory=list, max_length=200)
 
 
+# Setlist model selection retries (2026-12-01). Provider outages and rate limits (transient_error)
+# can last hours, so they back off 1h, 2h, 4h, 8h, 16h, 24h (about 55h in total). An unusable
+# model output (invalid_response) rarely changes on retry, so it keeps the original two retries.
+SELECTION_RETRY_LIMIT = 6
+SELECTION_OUTPUT_RETRY_LIMIT = 2
+SELECTION_RETRY_MAX_DELAY_SECONDS = 24 * 3600
+
+
+def selection_retry_delay_seconds(retry_count: int, retry_after_seconds: float = 0) -> float:
+    return max(min(3600 * 2 ** retry_count, SELECTION_RETRY_MAX_DELAY_SECONDS), retry_after_seconds)
+
+
 class YouTubeCollect(Payload):
     channel_id: ChannelId
     youtube_video_id: str = Field(pattern=r'^[A-Za-z0-9_-]{11}$')
     purpose: Literal['archive', 'cover', 'original'] = 'archive'
     extraction_version: str = Field(default='1', pattern=r'^[A-Za-z0-9._-]{1,40}$')
     wait_count: int = Field(default=0, ge=0, le=168)
-    selection_retry_count: int = Field(default=0, ge=0, le=2)
+    selection_retry_count: int = Field(default=0, ge=0, le=SELECTION_RETRY_LIMIT)
 
 
 class SpotifyCollect(Payload):

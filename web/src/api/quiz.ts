@@ -60,9 +60,17 @@ export interface TasteResult {
   analyzed_songs: number
 }
 export type SingerDifficulty = 'easy' | 'normal' | 'hard'
+/** utawaku: setlist rows of singing streams, cover: the singers' own cover videos */
+export type SingerSource = 'utawaku' | 'cover'
 export interface SingerQuestion {
-  performance_id: number
-  archive_id: number
+  source?: SingerSource
+  /** Utawaku questions */
+  performance_id?: number | null
+  archive_id?: number | null
+  /** Cover questions */
+  cover_id?: number | null
+  /** Cover video title; it names the singer, so show it only after answering */
+  video_title?: string | null
   video_id: string
   start_seconds: number
   end_seconds: number | null
@@ -70,13 +78,21 @@ export interface SingerQuestion {
   playback_end_seconds?: number | null
   /** Listening time before answering (120/60/30 s by difficulty, shorter for short songs) */
   listen_seconds?: number | null
+  /** Stream time, or the cover's publish time */
   broadcast_at: string | null
-  song: { id: number; title: string; title_ko: string | null; original_artist: string | null }
+  /** null for covers whose title is not linked to a song */
+  song: {
+    id: number
+    title: string
+    title_ko: string | null
+    original_artist: string | null
+  } | null
   choices: QuizArtist[]
   answer_id: number
 }
 export interface SingerRound {
   difficulty: SingerDifficulty
+  source?: SingerSource
   questions: SingerQuestion[]
 }
 export interface SingerPool {
@@ -96,19 +112,25 @@ export function tasteResult(scores: AxisScores, hikigatari: number, signal?: Abo
   return request<TasteResult>(`/api/quiz/taste/result?${params}`, signal)
 }
 
-export function singerPool(signal?: AbortSignal) {
+export function singerPool(source: SingerSource, signal?: AbortSignal) {
   if (isMock) return Promise.reject(mockError())
-  return request<SingerPool>('/api/quiz/singer/pool', signal)
+  return request<SingerPool>(`/api/quiz/singer/pool?source=${source}`, signal)
 }
 
 export async function singerRound(
-  options: { difficulty: SingerDifficulty; agencies: string[]; count?: number },
+  options: {
+    difficulty: SingerDifficulty
+    agencies: string[]
+    count?: number
+    source?: SingerSource
+  },
   signal?: AbortSignal,
 ) {
   if (isMock) throw mockError()
   const params = new URLSearchParams({
     difficulty: options.difficulty,
     count: String(options.count ?? 10),
+    source: options.source ?? 'utawaku',
   })
   for (const agency of options.agencies) params.append('agency', agency)
   try {

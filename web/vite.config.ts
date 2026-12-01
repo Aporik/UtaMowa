@@ -68,6 +68,8 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target,
           changeOrigin: true,
+          // Title quiz rooms (beta) use a WebSocket at /api/quiz/rooms/ws.
+          ws: true,
           // Marks local runs so they stay out of public world cup statistics.
           headers: { 'X-UtaMowa-Client': 'local-dev', ...(apiKey ? { 'X-API-Key': apiKey } : {}) },
         },

@@ -448,7 +448,6 @@ function songSearchTarget(songId: number, title: string, artistId: number) {
                   최대 {{ MAX_SONGS }}곡을 고를 수 있어요. 드물게 불리는 곡일수록 일치 점수에 더
                   크게 반영돼요.
                 </p>
-                <p>분류된 곡 {{ options.tagged_song_count }}곡 · {{ options.tag_source }}</p>
               </div>
             </details>
           </CardContent>

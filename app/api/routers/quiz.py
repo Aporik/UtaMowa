@@ -11,6 +11,7 @@ from app.services import quiz as service
 
 router = APIRouter(prefix='/quiz', tags=['quiz'], dependencies=[Depends(require_api_key)])
 Score = Annotated[float, Query(ge=-1, le=1)]
+Source = Annotated[Literal['utawaku', 'cover'], Query(description='utawaku: 우타와꾸 세트리스트, cover: 커버 영상')]
 
 
 @router.get('/taste/result', response_model=TasteResult)
@@ -24,18 +25,21 @@ def taste_result(session: Annotated[Session, Depends(get_catalog_session)], resp
 
 
 @router.get('/singer/pool', response_model=SingerPool)
-def singer_pool(session: Annotated[Session, Depends(get_catalog_session)], response: Response):
+def singer_pool(session: Annotated[Session, Depends(get_catalog_session)], response: Response,
+                source: Source = 'utawaku'):
     response.headers['Cache-Control'] = 'private, max-age=300'
-    return service.pool_summary(session)
+    return service.pool_summary(session, source)
 
 
 @router.get('/singer/round', response_model=SingerRound)
 def singer_round(session: Annotated[Session, Depends(get_catalog_session)], response: Response,
                  difficulty: Literal['easy', 'normal', 'hard'] = 'normal',
                  count: Annotated[int, Query(ge=1, le=30)] = 10,
-                 agency: Annotated[list[str] | None, Query(max_length=20)] = None):
+                 agency: Annotated[list[str] | None, Query(max_length=20)] = None,
+                 source: Source = 'utawaku'):
     response.headers['Cache-Control'] = 'no-store'
     try:
-        return service.singer_round(session, difficulty=difficulty, count=count, agencies=agency or ())
+        return service.singer_round(session, difficulty=difficulty, count=count, agencies=agency or (),
+                                     source=source)
     except service.QuizUnavailable as exc:
         raise HTTPException(422, str(exc)) from None

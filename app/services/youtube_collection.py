@@ -10,7 +10,9 @@ from app.integrations.youtube_catalog import YouTubeClient, YouTubeFailure, purp
 from app.services.youtube_setlist import POLICY, select_setlist
 from app.services.youtube_setlist_rules import RULE_POLICY
 from app.repositories import youtube_collection as repository
-from app.schemas.worker_jobs import JobRequest
+from app.schemas.worker_jobs import (
+    SELECTION_OUTPUT_RETRY_LIMIT, SELECTION_RETRY_LIMIT, JobRequest, selection_retry_delay_seconds,
+)
 from app.services.youtube_original import POLICY as ORIGINAL_POLICY, eligible as original_eligible, decide as decide_original
 
 
@@ -121,9 +123,11 @@ async def collect_video(job, payload):
             result.update(outcome='collected', extractor=RULE_POLICY if rules_selected else 'openai:' + settings.openai_model)
         elif status == 'no_songs':
             result['outcome'] = 'waiting' if payload.wait_count < 168 else 'wait_exhausted'
-        elif status in ('transient_error', 'invalid_response') and payload.selection_retry_count < 2:
+        elif ((status == 'transient_error' and payload.selection_retry_count < SELECTION_RETRY_LIMIT)
+              or (status == 'invalid_response' and payload.selection_retry_count < SELECTION_OUTPUT_RETRY_LIMIT)):
             result['outcome'] = 'selection_retry'
-            result['due_at'] = datetime.now(UTC) + timedelta(seconds=max(3600, result['selection']['retry_after_seconds']))
+            result['due_at'] = datetime.now(UTC) + timedelta(seconds=selection_retry_delay_seconds(
+                payload.selection_retry_count, result['selection']['retry_after_seconds']))
         else:
             result['outcome'] = 'review_required'
         return result

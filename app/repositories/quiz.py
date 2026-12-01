@@ -7,7 +7,9 @@ from sqlalchemy import text
 
 from app.repositories.utawaku_recommend import HIKIGATARI_PATTERN
 
-# A performance credited to exactly one catalog artist, in a visible archive.
+# A performance sung by exactly one catalog artist, in a visible archive. A credit for a group the
+# singer belongs to does not count as a second singer: unit streams record a member's solo as
+# "group + member" (e.g. HONK THE HORN + MOCO).
 SINGLE_SINGER = """FROM performances p
  JOIN performance_artists pa ON pa.performance_id=p.id
  JOIN artists a ON a.id=pa.artist_id AND a.archived_at IS NULL AND a.show_in_catalog
@@ -15,7 +17,9 @@ SINGLE_SINGER = """FROM performances p
  JOIN videos v ON v.id=l.video_id AND v.archived_at IS NULL
  WHERE p.archived_at IS NULL AND p.song_id IS NOT NULL
    AND NOT EXISTS(SELECT 1 FROM performance_artists other
-                  WHERE other.performance_id=p.id AND other.artist_id<>pa.artist_id)"""
+                  WHERE other.performance_id=p.id AND other.artist_id<>pa.artist_id
+                    AND NOT EXISTS(SELECT 1 FROM artist_group_members gm
+                                   WHERE gm.group_id=other.artist_id AND gm.member_id=pa.artist_id))"""
 # Same crediting as utawaku_recommend.SINGER_SONG_COUNTS_SQL.
 CREDITED = """FROM performances p
  JOIN live_archives l ON l.id=p.archive_id AND l.archived_at IS NULL
@@ -72,14 +76,38 @@ def latest_song_clips(session, song_ids, prefer_hikigatari=False):
     return {row['song_id']: dict(row) for row in rows}
 
 
-def singer_pool(session, min_performances):
-    """Catalog artists with enough playable solo performances, with agency names."""
+NOT_EXCLUDED = "NOT (l.id=ANY(CAST(:excluded AS int[])))"
+
+
+def singer_archives(session):
+    """Archives with playable solo performances: title, credited singers and hosts (for collab checks)."""
+    rows = session.execute(text(f"""SELECT l.id,v.title,array_agg(DISTINCT pa.artist_id) singers,
+        (SELECT coalesce(array_agg(aa.artist_id),'{{}}') FROM archive_artists aa WHERE aa.archive_id=l.id) hosts
+      {SINGLE_SINGER} AND {PLAYABLE} GROUP BY l.id,v.title""")).mappings()
+    return [dict(row) for row in rows]
+
+
+def vtuber_names(session):
+    """Native names of visible catalog artists that own a YouTube channel, minus agency names."""
+    return session.execute(text("""SELECT DISTINCT a.id,a.name_native FROM artists a
+      JOIN artist_external_accounts ae ON ae.artist_id=a.id AND ae.relationship='owner'
+      JOIN external_accounts e ON e.id=ae.account_id AND e.platform='youtube' AND e.archived_at IS NULL
+      WHERE a.archived_at IS NULL AND a.show_in_catalog
+        AND NOT EXISTS(SELECT 1 FROM agencies g WHERE lower(g.name_native)=lower(a.name_native))""")).all()
+
+
+def group_pairs(session):
+    return {tuple(row) for row in session.execute(text('SELECT group_id,member_id FROM artist_group_members')).all()}
+
+
+def singer_pool(session, min_performances, excluded=()):
+    """Catalog artists with enough playable solo performances outside ``excluded`` archives."""
     return [dict(row) for row in session.execute(text(f"""SELECT pa.artist_id id,count(*) n
-      {SINGLE_SINGER} AND {PLAYABLE} GROUP BY 1 HAVING count(*)>=:min"""),
-        {'min': min_performances}).mappings()]
+      {SINGLE_SINGER} AND {PLAYABLE} AND {NOT_EXCLUDED} GROUP BY 1 HAVING count(*)>=:min"""),
+        {'min': min_performances, 'excluded': list(excluded)}).mappings()]
 
 
-def random_performances(session, artist_ids):
+def random_performances(session, artist_ids, excluded=()):
     """One random playable solo performance for each artist.
 
     ``song_seconds``: median length of the song's recordings (1-15 min) when any is known; setlist rows
@@ -94,8 +122,8 @@ def random_performances(session, artist_ids):
       FROM unnest(CAST(:artists AS int[])) t(artist_id)
       CROSS JOIN LATERAL (SELECT p.id performance_id,p.archive_id,p.song_id,p.start_seconds,p.end_seconds,
         v.platform_video_id video_id,v.duration_seconds video_duration_seconds,l.broadcast_at
-        {SINGLE_SINGER} AND {PLAYABLE} AND pa.artist_id=t.artist_id
-        ORDER BY random() LIMIT 1) x"""), {'artists': list(artist_ids)}).mappings()
+        {SINGLE_SINGER} AND {PLAYABLE} AND {NOT_EXCLUDED} AND pa.artist_id=t.artist_id
+        ORDER BY random() LIMIT 1) x"""), {'artists': list(artist_ids), 'excluded': list(excluded)}).mappings()
     return [dict(row) for row in rows]
 
 
@@ -104,3 +132,13 @@ def song_singers(session, song_ids):
     rows = session.execute(text(f"""SELECT p.song_id,array_agg(DISTINCT pa.artist_id) artists
       {SINGLE_SINGER} AND {VISIBLE} AND p.song_id=ANY(:songs) GROUP BY 1"""), {'songs': list(song_ids)}).all()
     return {song_id: set(artist_ids) for song_id, artist_ids in rows}
+
+
+def public_video_durations(session, video_ids):
+    """platform_video_id -> duration_seconds for public YouTube videos with a known length."""
+    if not video_ids:
+        return {}
+    rows = session.execute(text("""SELECT platform_video_id,duration_seconds FROM videos
+      WHERE platform='youtube' AND platform_video_id=ANY(:ids) AND archived_at IS NULL
+        AND availability='public' AND duration_seconds IS NOT NULL"""), {'ids': list(video_ids)}).all()
+    return dict(rows)

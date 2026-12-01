@@ -17,21 +17,15 @@ import {
   singerPool,
   singerRound,
   type SingerDifficulty,
+  type SingerQuestion,
   type SingerRound,
+  type SingerSource,
 } from '@/api/quiz'
 import { useResource } from '@/composables/useResource'
 import { displayName } from '@/lib/display-name'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 // Listening time before answering; the server sends the same per question (shorter for short songs).
@@ -51,6 +45,20 @@ const DIFFICULTIES: { value: SingerDifficulty; label: string; hint: string }[] =
     hint: '30초만 들려줘요. 같은 곡을 부른 적 있는 VTuber가 보기로 나와요.',
   },
 ]
+const SOURCES: { value: SingerSource; label: string; hint: string }[] = [
+  { value: 'utawaku', label: '우타와꾸', hint: '노래 방송(우타와꾸)에서 부른 노래로 문제를 내요.' },
+  {
+    value: 'cover',
+    label: '커버곡',
+    hint: '본인 채널에 올린 커버 영상으로 문제를 내요. 인트로는 건너뛰고 들려줘요.',
+  },
+]
+function questionKey(q: SingerQuestion) {
+  return q.cover_id != null ? `cover-${q.cover_id}` : `performance-${q.performance_id}`
+}
+function songTitle(q: SingerQuestion) {
+  return q.song ? q.song.title_ko || q.song.title : (q.video_title ?? '')
+}
 function listenLabel(seconds: number) {
   return seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60}분` : `${seconds}초`
 }
@@ -93,6 +101,7 @@ watch(
 )
 
 // Setup
+const source = ref<SingerSource>(run.value?.round.source ?? 'utawaku')
 const difficulty = ref<SingerDifficulty>(run.value?.round.difficulty ?? 'normal')
 const agencies = ref<string[]>(run.value?.agencies ?? [])
 const questionCount = ref<number>(run.value?.round.questions.length ?? 10)
@@ -101,7 +110,24 @@ const {
   loading: poolLoading,
   error: poolError,
   reload: reloadPool,
-} = useResource((signal) => singerPool(signal))
+} = useResource((signal) => singerPool(source.value, signal), [source])
+// Only these agencies can be picked on their own (2026-12-01 user request); everyone else, including
+// independents and agencies with one or two singers, is still asked under "all".
+const SELECTABLE_AGENCIES = ['KAMITSUBAKI', 'RK Music', 'RIOT MUSIC', 'Re:AcT']
+const agencyOptions = computed(() =>
+  SELECTABLE_AGENCIES.flatMap((name) => pool.value?.agencies.find((a) => a.name === name) ?? []),
+)
+// Covers and setlists have different agency lists: drop picks the new type does not have.
+watch(agencyOptions, (options) => {
+  if (pool.value)
+    agencies.value = agencies.value.filter((name) => options.some((a) => a.name === name))
+})
+// Picking an agency leaves "all"; clearing the last pick goes back to "all".
+function toggleAgency(name: string) {
+  agencies.value = agencies.value.includes(name)
+    ? agencies.value.filter((value) => value !== name)
+    : [...agencies.value, name]
+}
 const selectedArtists = computed(() =>
   agencies.value.length
     ? (pool.value?.agencies ?? [])
@@ -119,6 +145,7 @@ async function begin() {
       difficulty: difficulty.value,
       agencies: agencies.value,
       count: questionCount.value,
+      source: source.value,
     })
     if (!round.questions.length) throw new Error('문제를 만들 수 있는 가창 기록이 없어요.')
     run.value = { round, answers: round.questions.map(() => null), agencies: [...agencies.value] }
@@ -225,10 +252,28 @@ function answerName(i: number) {
 <template>
   <section v-if="!run" class="quiz-intro" aria-label="누가 불렀게 설정">
     <p class="quiz-lead">
-      우타와꾸 방송에서 노래의 앞·중간·끝부분 중 한 곳을 난이도에 따라 2분·1분·30초 들려 드려요. 4명
-      중 누가 부른 건지 맞혀 보세요. 10·20·30문제 중 골라 풀면 정답률로 등급이 나와요.
+      {{ source === 'cover' ? '커버 영상' : '우타와꾸 방송' }}에서 노래의 앞·중간·끝부분 중 한 곳을
+      난이도에 따라 2분·1분·30초 들려 드려요. 4명 중 누가 부른 건지 맞혀 보세요. 10·20·30문제 중
+      골라 풀면 정답률로 등급이 나와요.
     </p>
     <FieldGroup class="worldcup-fields">
+      <Field>
+        <FieldLabel>문제 유형</FieldLabel>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          :model-value="source"
+          aria-label="문제 유형"
+          @update:model-value="(value) => value && (source = value as SingerSource)"
+        >
+          <ToggleGroupItem v-for="option in SOURCES" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </ToggleGroupItem>
+        </ToggleGroup>
+        <p class="worldcup-hint">
+          {{ SOURCES.find((option) => option.value === source)?.hint }}
+        </p>
+      </Field>
       <Field>
         <FieldLabel>난이도</FieldLabel>
         <ToggleGroup
@@ -264,27 +309,36 @@ function answerName(i: number) {
         </p>
       </Field>
       <Field>
-        <FieldLabel for="singer-quiz-agency">출제 범위</FieldLabel>
-        <Select v-model="agencies" multiple :disabled="poolLoading || !!poolError">
-          <SelectTrigger id="singer-quiz-agency" class="worldcup-select" aria-label="출제 범위">
-            <SelectValue>
-              {{
-                agencies.length > 1 ? `소속사 ${agencies.length}곳` : agencies[0] || '전체 VTuber'
-              }}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem
-                v-for="agency in pool?.agencies ?? []"
-                :key="agency.name"
-                :value="agency.name"
-              >
-                {{ agency.name }} · {{ agency.artist_count }}명
-              </SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
+        <FieldLabel id="singer-quiz-agency">출제 범위</FieldLabel>
+        <div class="quiz-agency-chips" role="group" aria-labelledby="singer-quiz-agency">
+          <button
+            type="button"
+            class="quiz-agency-chip"
+            :aria-pressed="agencies.length === 0"
+            :disabled="poolLoading || !!poolError"
+            @click="agencies = []"
+          >
+            <Check v-if="agencies.length === 0" class="quiz-agency-check" aria-hidden="true" />
+            전체
+            <span class="quiz-agency-count">{{ pool?.artist_count ?? 0 }}명</span>
+          </button>
+          <button
+            v-for="agency in agencyOptions"
+            :key="agency.name"
+            type="button"
+            class="quiz-agency-chip"
+            :aria-pressed="agencies.includes(agency.name)"
+            @click="toggleAgency(agency.name)"
+          >
+            <Check
+              v-if="agencies.includes(agency.name)"
+              class="quiz-agency-check"
+              aria-hidden="true"
+            />
+            {{ agency.name }}
+            <span class="quiz-agency-count">{{ agency.artist_count }}명</span>
+          </button>
+        </div>
         <p class="worldcup-hint">
           <template v-if="poolLoading">출제할 수 있는 VTuber를 세는 중…</template>
           <template v-else-if="poolError">
@@ -292,8 +346,9 @@ function answerName(i: number) {
             <Button variant="link" size="sm" @click="reloadPool">다시 시도</Button>
           </template>
           <template v-else>
-            혼자 부른 공개 우타와꾸 기록이 {{ pool?.min_performances }}곡 이상인 VTuber
-            {{ selectedArtists }}명 중에서 출제해요. 고르지 않으면 전체에서 나와요.
+            혼자 부른 공개 {{ source === 'cover' ? '커버 영상이' : '우타와꾸 기록이' }}
+            {{ pool?.min_performances }}{{ source === 'cover' ? '개' : '곡' }} 이상인 VTuber
+            {{ selectedArtists }}명 중에서 출제해요. 소속사를 여러 곳 고를 수 있어요.
           </template>
         </p>
       </Field>
@@ -330,18 +385,26 @@ function answerName(i: number) {
     </div>
 
     <h2 class="quiz-question">
-      「{{ displayName(current.question.song.title, current.question.song.title_ko) }}」
+      <template v-if="current.question.song">
+        「{{ displayName(current.question.song.title, current.question.song.title_ko) }}」
+      </template>
+      <template v-else-if="answered != null">「{{ current.question.video_title }}」</template>
       <span>누가 불렀을까요?</span>
     </h2>
-    <p class="quiz-muted">원곡 {{ current.question.song.original_artist ?? '미상' }}</p>
+    <p class="quiz-muted">
+      <template v-if="current.question.song">
+        원곡 {{ current.question.song.original_artist ?? '미상' }}
+      </template>
+      <template v-else-if="answered == null">곡 제목은 답한 뒤 알려 드려요</template>
+    </p>
 
     <div class="quiz-listen">
       <div class="quiz-listen-media">
         <iframe
           v-if="listening"
-          :key="`${current.question.performance_id}-${replay}`"
+          :key="`${questionKey(current.question)}-${replay}`"
           :src="embed"
-          title="우타와꾸 노래 듣기"
+          title="노래 듣기"
           allow="autoplay; encrypted-media; picture-in-picture"
           referrerpolicy="strict-origin-when-cross-origin"
         />
@@ -415,11 +478,22 @@ function answerName(i: number) {
             : `아쉬워요. 정답은 ${answerName(current.at)}`
         }}
       </p>
-      <p class="quiz-muted">
+      <p v-if="current.question.archive_id != null" class="quiz-muted">
         {{ formatDate(current.question.broadcast_at) }} 방송 ·
         <RouterLink :to="`/lives/${current.question.archive_id}`" class="underline">
           이 방송 세트리스트
         </RouterLink>
+      </p>
+      <p v-else class="quiz-muted">
+        {{ formatDate(current.question.broadcast_at) }} 공개 ·
+        <a
+          :href="`https://www.youtube.com/watch?v=${current.question.video_id}`"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="underline"
+        >
+          이 커버 영상
+        </a>
       </p>
       <Button size="lg" @click="next">
         {{ current.at + 1 < total ? '다음 문제' : '결과 보기' }}
@@ -440,7 +514,7 @@ function answerName(i: number) {
     <ol class="quiz-songs">
       <li
         v-for="(question, i) in run.round.questions"
-        :key="question.performance_id"
+        :key="questionKey(question)"
         class="quiz-song answer-row"
       >
         <span :class="run.answers[i] === question.answer_id ? 'quiz-correct' : 'quiz-wrong'">
@@ -448,7 +522,7 @@ function answerName(i: number) {
           <X v-else aria-label="오답" />
         </span>
         <div class="min-w-0">
-          <p class="quiz-song-title">{{ question.song.title_ko || question.song.title }}</p>
+          <p class="quiz-song-title">{{ songTitle(question) }}</p>
           <p class="quiz-muted">{{ answerName(i) }} · {{ formatDate(question.broadcast_at) }}</p>
         </div>
         <Button as-child size="sm" variant="outline">
