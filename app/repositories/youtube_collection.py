@@ -9,7 +9,7 @@ from uuid import NAMESPACE_URL, uuid5
 from sqlalchemy import text
 
 from app.repositories import song_match_keys, worker_jobs
-from app.schemas.worker_jobs import JobRequest
+from app.schemas.worker_jobs import SELECTION_RETRY_LIMIT, JobRequest
 
 OWNER_ATTRIBUTION_POLICY = 'youtube-channel-owner-v1'
 
@@ -239,7 +239,7 @@ def persist_collect(session, job, payload, value):
         # A channel owner is not proof of vocal participation. Credits remain in
         # the immutable description until explicit artist evidence is approved.
     if ((outcome in ('waiting', 'not_due') and payload.wait_count < 168)
-            or (outcome == 'selection_retry' and payload.selection_retry_count < 2)) and not conflict:
+            or (outcome == 'selection_retry' and payload.selection_retry_count < SELECTION_RETRY_LIMIT)) and not conflict:
         next_payload = payload.model_dump()
         if outcome == 'selection_retry':
             next_payload['selection_retry_count'] += 1

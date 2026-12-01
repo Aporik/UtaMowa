@@ -19,6 +19,9 @@ from app.integrations.youtube_catalog import Video, Comment, YouTubeClient, YouT
 from app.services import music_jobs, youtube_collection as service
 from app.services import youtube_setlist as selection
 from app.integrations.youtube_setlist import ComparisonResult, SetlistDecision
+from app.schemas.worker_jobs import (
+    SELECTION_OUTPUT_RETRY_LIMIT, SELECTION_RETRY_LIMIT, selection_retry_delay_seconds,
+)
 
 
 def fixture_decision(contexts):
@@ -494,7 +497,7 @@ def test_5850_candidates_are_preserved_and_only_selected_songs_are_published(sto
 
 
 def test_rules_resume_review_archive_and_preserve_manual_changes(store, provider, monkeypatch):
-    req, _ = queue(store, selection_retry_count=2)
+    req, _ = queue(store, selection_retry_count=SELECTION_RETRY_LIMIT)
     model = AsyncMock(return_value=ComparisonResult(status='transient_error'))
     monkeypatch.setattr(selection, 'compare_setlist_candidates', model)
     assert run()['status'] == 'succeeded'
@@ -664,22 +667,29 @@ def test_new_youtube_modules_have_no_legacy_or_excluded_dependencies():
         modules = [node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
         assert not any(module and module.startswith(forbidden) for module in modules)
 
-@pytest.mark.parametrize('error', ['invalid_response', 'transient_error'])
-def test_selection_output_retries_are_bounded_and_keep_wait_count(store, provider, monkeypatch, error):
+@pytest.mark.parametrize('error,limit', [('invalid_response', SELECTION_OUTPUT_RETRY_LIMIT),
+                                         ('transient_error', SELECTION_RETRY_LIMIT)])
+def test_selection_output_retries_are_bounded_and_keep_wait_count(store, provider, monkeypatch, error, limit):
     queue(store, wait_count=12)
     monkeypatch.setattr(selection, 'compare_setlist_candidates', AsyncMock(return_value=ComparisonResult(status=error)))
-    for attempt in range(3):
+    for attempt in range(limit + 1):
         store.execute("UPDATE worker_jobs SET next_attempt_at=clock_timestamp() WHERE status='pending'")
         store.commit()
         assert run()['status'] == 'succeeded'
-        if attempt < 2:
+        if attempt < limit:
             pending = store.execute("SELECT payload,next_attempt_at FROM worker_jobs WHERE status='pending'").fetchone()
             assert pending[0]['selection_retry_count'] == attempt + 1
             assert pending[0]['wait_count'] == 12
-            assert pending[1] > datetime.now(UTC) + timedelta(seconds=3500)
+            delay = selection_retry_delay_seconds(attempt)
+            assert datetime.now(UTC) + timedelta(seconds=delay - 100) < pending[1] <= datetime.now(UTC) + timedelta(seconds=delay)
     assert store.execute("SELECT count(*) FROM worker_jobs WHERE status='pending'").fetchone()[0] == 0
     assert store.execute('SELECT count(*) FROM performances').fetchone()[0] == 0
     assert store.execute("SELECT count(*) FROM source_documents WHERE source_metadata->>'outcome'='review_required'").fetchone()[0] == 1
+
+
+def test_selection_retry_backoff_is_capped_and_honours_retry_after():
+    assert [selection_retry_delay_seconds(n) / 3600 for n in range(SELECTION_RETRY_LIMIT)] == [1, 2, 4, 8, 16, 24]
+    assert selection_retry_delay_seconds(0, 7200) == 7200
 
 
 def test_multiline_evidence_is_persisted_with_original_comment_and_song_rows(store, provider, monkeypatch):

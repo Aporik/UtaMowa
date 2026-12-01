@@ -40,7 +40,7 @@
 | `invalid_response` | 0건 | schema·출력 중단·원문 검증 실패는 최대 2회 후속 작업; 소진 시 `review_required` |
 | `transient_error` | 0건 | 연결 오류/timeout/429/5xx는 최대 2회 후속 작업; 소진 시 `review_required` |
 
-일시 오류와 출력 오류 후속 작업은 `selection_retry_count=0..2`를 사용한다. 최소 1시간 뒤 실행하며 더 긴 `Retry-After`가 있으면 그 이후로 예약한다. 댓글 대기 횟수와 독립된 누적 한도이며 일시 오류·출력 오류가 같은 2회 예산을 공유한다. 불확실한 의미 판정은 자동 재시도하지 않는다. 원문과 후속 작업을 같은 transaction에 저장한다. 기본값 0은 작업 키 계산에서 제외하며 기존 v1 payload를 재검증하므로 배포 전 작업의 idempotency key를 유지한다.
+일시 오류와 출력 오류 후속 작업은 `selection_retry_count`를 사용한다(2026-12-01 변경). 일시 오류(`transient_error`: 연결 오류·429·5xx)는 최대 6회 재시도하며 간격은 1·2·4·8·16·24시간(합계 약 55시간)이다. 출력 오류(`invalid_response`)는 재시도해도 결과가 잘 바뀌지 않아 기존처럼 2회까지만 재시도한다. 같은 카운터를 쓰므로 출력 오류는 앞선 일시 오류 재시도 횟수가 2회 이상이면 바로 검토 대상이 된다. 더 긴 `Retry-After`가 있으면 그 이후로 예약한다. 댓글 대기 횟수와 독립된 누적 한도다. 상수는 `app/schemas/worker_jobs.py`의 `SELECTION_RETRY_LIMIT`·`SELECTION_OUTPUT_RETRY_LIMIT`다. 이전 정책(공유 2회, 1시간 간격)에서 재시도를 소진한 방송은 자동으로 다시 예약하지 않는다([직접 판정 기록](records/data/manual-setlist-selection-2026-12-01.md)). 불확실한 의미 판정은 자동 재시도하지 않는다. 원문과 후속 작업을 같은 transaction에 저장한다. 기본값 0은 작업 키 계산에서 제외하며 기존 v1 payload를 재검증하므로 배포 전 작업의 idempotency key를 유지한다.
 
 보류·모델 재시도용 신규 archive는 `unprocessed`로 만들고 가창은 비워 둔다. 단순 댓글 대기는 기존대로 영상·출처·후속 작업만 저장하며 이때 출처는 `video_id` metadata로 찾을 수 있다. API가 재수집이나 모델 호출을 시작하지 않는다.
 
