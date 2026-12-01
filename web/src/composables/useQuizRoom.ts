@@ -2,6 +2,7 @@
 import { computed, getCurrentInstance, onBeforeUnmount, ref, shallowRef } from 'vue'
 import {
   roomSocketUrl,
+  type RoomChatMessage,
   type RoomClientMessage,
   type RoomServerMessage,
   type RoomSnapshot,
@@ -10,6 +11,7 @@ import {
 const TOKEN_PREFIX = 'utamowa-room:'
 const PING_MS = 20000
 const RETRY_MS = [1000, 2000, 4000, 8000, 8000]
+const CHAT_KEEP = 60
 
 function savedToken(code: string) {
   try {
@@ -26,6 +28,17 @@ function saveToken(code: string, token: string) {
   }
 }
 
+/** Snapshot chat is the server's recent list; keep older local lines unless the server cleared it. */
+export function mergeChat(local: RoomChatMessage[], server: RoomChatMessage[]) {
+  if (!server.length) return []
+  const first = server[0]!.id
+  const older = local.filter((m) => m.id < first)
+  // A new game restarts the chat; the server's ids keep counting, so older lines only survive
+  // when they directly precede the snapshot.
+  if (older.length && older[older.length - 1]!.id !== first - 1) return server.slice(-CHAT_KEEP)
+  return [...older, ...server].slice(-CHAT_KEEP)
+}
+
 export type RoomConnection = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed'
 
 export function useQuizRoom(socketUrl: () => string = () => roomSocketUrl()) {
@@ -33,6 +46,9 @@ export function useQuizRoom(socketUrl: () => string = () => roomSocketUrl()) {
   const me = ref<string | null>(null)
   const status = ref<RoomConnection>('idle')
   const error = ref('')
+  /** code of the last server error, e.g. 'slow' or 'too_early' for a chat line */
+  const errorCode = ref('')
+  const chat = shallowRef<RoomChatMessage[]>([])
   /** server clock minus local clock, in milliseconds */
   const offset = ref(0)
   let socket: WebSocket | null = null
@@ -72,8 +88,15 @@ export function useQuizRoom(socketUrl: () => string = () => roomSocketUrl()) {
       }
       return
     }
+    if (message.type === 'chat') {
+      const last = chat.value[chat.value.length - 1]
+      if (!last || message.message.id > last.id)
+        chat.value = [...chat.value, message.message].slice(-CHAT_KEEP)
+      return
+    }
     if (message.type === 'error') {
       error.value = message.message
+      errorCode.value = message.code
       if (message.code === 'replaced') stop()
       // A failed join/create leaves no room to reconnect to.
       if (!room.value) stop()
@@ -85,10 +108,12 @@ export function useQuizRoom(socketUrl: () => string = () => roomSocketUrl()) {
       first = { type: 'join', code: message.room.code, name, token: message.you.token }
       retries = 0
       error.value = ''
+      errorCode.value = ''
     }
     if (bestRoundTrip === Number.POSITIVE_INFINITY)
       offset.value = message.room.server_now - Date.now()
     room.value = message.room
+    chat.value = mergeChat(chat.value, message.room.chat ?? [])
   }
   function open() {
     clearTimeout(retryTimer)
@@ -145,6 +170,7 @@ export function useQuizRoom(socketUrl: () => string = () => roomSocketUrl()) {
   function leave() {
     stop()
     room.value = null
+    chat.value = []
     me.value = null
     first = null
     status.value = 'idle'
@@ -156,6 +182,8 @@ export function useQuizRoom(socketUrl: () => string = () => roomSocketUrl()) {
     me,
     status,
     error,
+    errorCode,
+    chat,
     offset,
     isHost,
     serverNow,

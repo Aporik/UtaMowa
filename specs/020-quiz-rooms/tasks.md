@@ -5,9 +5,14 @@
 - [x] T003 FR-009 WebSocket 라우터·API 키 검사, `server.mjs` 업그레이드 전달·Vite 프록시와 테스트(`web/tests/unit/server.test.ts`, `web/tests/unit/quiz-room.test.ts`). 2026-12-01
 - [x] T004 화면(입장·로비·문제·공개·결과)과 로컬 실데이터·브라우저 2개 진행 확인. [기록](../../docs/records/backend/quiz-rooms-2026-12-01.md)
 - [ ] T005 배포 후 운영 프록시를 거친 WebSocket 연결, 휴대폰 자동 재생·동기화 확인.
-- [ ] T006 베타 피드백 반영: 제목 직접 입력(한국어 제목·별칭 보강 후), 우타와꾸 구간 출제, 방 상태 공유 저장소(여러 인스턴스 시).
+- [ ] T006 베타 피드백 반영: 우타와꾸 구간 출제, 방 상태 공유 저장소(여러 인스턴스 시). (제목 직접 입력은 T009~T012로 완료)
 
-## 진행 중: 채팅 정답 방식 전환 (2026-12-01 요청, 이어서 할 작업)
+- [x] T013 FR-011 4지선다 방식 추가(방장 선택, 시간 종료 후 맞힌 사람 모두 100점, 정답 채팅 차단)와 참가자 이름 색. 2026-12-01 [기록](../../docs/records/backend/quiz-rooms-chat-2026-12-01.md)
+- [x] T014 FR-012 채팅 방식 초성 힌트(남은 5초, 아무도 못 맞혔을 때). 2026-12-01 [기록](../../docs/records/backend/quiz-rooms-chat-2026-12-01.md)
+- [x] T015 FR-013 채팅 방식 부분 점수(가수 이름 200점, MV 공개 연도 300점)와 한자 제목의 한국 한자음 정답. 2026-12-01 [기록](../../docs/records/backend/quiz-rooms-chat-2026-12-01.md)
+- [x] T016 FR-014 문제 종류(오리지널 MV·커버·우타와꾸)와 FR-004 문제 수 10~100 선택 상자. 2026-12-01 [기록](../../docs/records/backend/quiz-rooms-chat-2026-12-01.md)
+
+## 채팅 정답 방식 전환 (2026-12-01 요청, 같은 날 완료)
 
 사용자 결정(2026-12-01): 4지선다 대신 채팅으로 제목을 쳐서 **가장 먼저 맞힌 사람**이 점수를 얻는다. 정답은 원제·번역·독음(띄어쓰기 무관), 영어 제목은 영어 그대로·영어 발음 한글·번역 한국어 모두 인정. 번역과 독음은 나중에도 쓸 데이터라 둘 다 만든다. 진행 방식은 아래 제안대로 하기로 했다.
 
@@ -21,14 +26,14 @@
 - 작성 지침: `data/quiz/title-answers/brief.md` (`clean_title`·`ko_translation`·`ko_reading`·`aliases`·`note`).
 - 출력: `data/quiz/title-answers/out/batch-NN.json` (입력과 같은 순서·개수). 2026-12-01 Sonnet 하위 에이전트 3개가 01~03, 04~06, 07~09를 작성 중이었다. **없는 묶음 파일만** 지침대로 새로 만들면 된다(Claude Code에서 "data/quiz/title-answers/brief.md 지침대로 batches/batch-NN.json을 out/에 작성해줘").
 - 2026-12-01 출력 9개 작성 완료(855곡, `recording_id` 중복 없음). 자동 확인: 입력과 순서·`recording_id`·원제 일치, `clean_title`·`ko_reading` 빈 값 0. 번역 없음(`null`) 41곡(뜻이 없는 고유명사·숫자 등), `note` 있는 항목 93곡. 표본 34곡 눈으로 확인했고 전체 검수는 하지 않았다.
-- [ ] T007 출력 9개 확인: 개수·`recording_id` 일치, `ko_reading` 비어 있지 않음, 원제와 `clean_title` 차이 검토, `note` 있는 항목 검토.
-- [ ] T008 합치기: `app/resources/quiz/original_title_answers.json`(키 `recording_id`, 값 `clean_title`·`ko_translation`·`ko_reading`·`aliases`, 출처 `quiz-title-answers-v1`, 검수 전 추정 자료라고 명시). 사이트 `title_ko`에는 넣지 않는다(출처 있는 값만 넣는 곡 마스터 규칙, [song-master-plan](../../docs/plans/song-master-plan.md)). 나중에 검수 후 `recordings.title_ko`·한국어 별칭 반영을 따로 결정한다.
+- [x] T007 출력 9개 확인: 개수·`recording_id` 일치, `ko_reading` 비어 있지 않음, 원제와 `clean_title` 차이 45건(모두 꼬리표·feat. 제거로 맞음), `note` 93건 검토(애매한 읽기는 별칭으로 들어가 판정에 충분). 2026-12-01 [기록](../../docs/records/backend/quiz-rooms-chat-2026-12-01.md)
+- [x] T008 합치기(`scripts/build_quiz_title_answers.py`, 2026-12-01 855곡): `app/resources/quiz/original_title_answers.json`(키 `recording_id`, 값 `clean_title`·`ko_translation`·`ko_reading`·`aliases`, 출처 `quiz-title-answers-v1`, 검수 전 추정 자료라고 명시). 사이트 `title_ko`에는 넣지 않는다(출처 있는 값만 넣는 곡 마스터 규칙, [song-master-plan](../../docs/plans/song-master-plan.md)). 나중에 검수 후 `recordings.title_ko`·한국어 별칭 반영을 따로 결정한다.
 
-### 코드 (현재 커밋은 4지선다 베타)
+### 코드
 
-- [ ] T009 `app/services/quiz_room_pool.py`: `Song.recording_id`는 이미 추가했다. 답 목록 로더(`original_title_answers.json`)와 `normalize_answer`(NFKC, casefold, 공백·문장부호·기호 제거, 가타카나→히라가나)를 추가하고, `draw`는 보기 대신 문항마다 `answers`(정규화한 원제·clean_title·괄호 부분을 뺀 제목·번역·독음·aliases)를 만든다. 답 데이터가 없는 곡은 라틴 문자 제목만 출제하거나 제외한다. 판정: 정규화 후 완전 일치, 5글자 이상이면 편집 거리 1까지 허용.
-- [ ] T010 `app/services/quiz_rooms.py`: `answer` 대신 `chat` 메시지(`{type:'chat', text}`, 50자, 참가자당 2초에 5개). 모든 상태에서 채팅 허용, `question` 상태이고 `play_at` 이후일 때만 판정. 처음 정답이면 점수·즉시 공개, 정답 텍스트는 가려서 방송. 스냅샷에 최근 채팅 30개(재접속용), `reveal`에 정답 제목·번역·독음·맞힌 사람·걸린 시간. 보기(`options`)·`correct` 제거. `tests/test_quiz_rooms.py`를 새 흐름으로 갱신.
-- [ ] T011 `web/src/components/QuizRoom.vue`·`web/src/api/quiz-room.ts`: 보기 버튼 대신 채팅 목록과 입력창(엔터 전송, 휴대폰에서 화면 아래 고정), 정답 공개 시 원제·번역·독음 표시. `web/tests/unit/quiz-room.test.ts` 갱신.
-- [ ] T012 문서: 이 spec의 FR-002·FR-006을 채팅 방식으로 고치고, `docs/quiz.md`·`docs/read-api.md` 메시지 계약 갱신, 검증 기록 추가.
+- [x] T009 `app/services/quiz_room_pool.py`(2026-12-01, 괄호 부제는 모든 답 형태에서 뺀 것도 인정): `Song.recording_id`는 이미 추가했다. 답 목록 로더(`original_title_answers.json`)와 `normalize_answer`(NFKC, casefold, 공백·문장부호·기호 제거, 가타카나→히라가나)를 추가하고, `draw`는 보기 대신 문항마다 `answers`(정규화한 원제·clean_title·괄호 부분을 뺀 제목·번역·독음·aliases)를 만든다. 답 데이터가 없는 곡은 라틴 문자 제목만 출제하거나 제외한다. 판정: 정규화 후 완전 일치, 5글자 이상이면 편집 거리 1까지 허용.
+- [x] T010 `app/services/quiz_rooms.py`(2026-12-01, 재생 전 정답은 본인에게만 `too_early`): `answer` 대신 `chat` 메시지(`{type:'chat', text}`, 50자, 참가자당 2초에 5개). 모든 상태에서 채팅 허용, `question` 상태이고 `play_at` 이후일 때만 판정. 처음 정답이면 점수·즉시 공개, 정답 텍스트는 가려서 방송. 스냅샷에 최근 채팅 30개(재접속용), `reveal`에 정답 제목·번역·독음·맞힌 사람·걸린 시간. 보기(`options`)·`correct` 제거. `tests/test_quiz_rooms.py`를 새 흐름으로 갱신.
+- [x] T011 `web/src/components/QuizRoom.vue`·`web/src/api/quiz-room.ts`: 보기 버튼 대신 채팅 목록과 입력창(엔터 전송, 휴대폰에서 화면 아래 고정), 정답 공개 시 원제·번역·독음 표시. `web/tests/unit/quiz-room.test.ts` 갱신.
+- [x] T012 문서: 이 spec의 FR-002·FR-006을 채팅 방식으로 고치고, `docs/quiz.md`·`docs/read-api.md` 메시지 계약 갱신, 검증 기록 추가.
 
 로컬 실행(기능이 기본 꺼짐이라 환경 변수 필요): 백엔드 `QUIZ_ROOMS_ENABLED=true .venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000`(PowerShell은 `$env:QUIZ_ROOMS_ENABLED='true'` 후 실행), 웹 `cd web && npm run dev` → http://localhost:5174/quiz?view=room . 두 참가자 진행 확인 스크립트는 `websockets`로 `/api/quiz/rooms/ws`에 `create`·`join`·`settings`·`start` 순서로 보내면 된다([검증 기록](../../docs/records/backend/quiz-rooms-2026-12-01.md)).

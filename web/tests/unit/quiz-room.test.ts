@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { roomInviteUrl, roomSocketUrl } from '@/api/quiz-room'
-import { useQuizRoom } from '@/composables/useQuizRoom'
+import { mergeChat, useQuizRoom } from '@/composables/useQuizRoom'
 
 class FakeSocket {
   static OPEN = 1
@@ -49,12 +49,28 @@ const snapshot = {
   code: 'ABCDE',
   state: 'lobby',
   host: 'p1',
-  settings: { count: 10, listen_seconds: 20, agencies: [] },
+  settings: { count: 10, listen_seconds: 20, agencies: [], mode: 'chat', source: 'original' },
   index: -1,
   total: 0,
   server_now: 0,
-  players: [{ id: 'p1', name: '나', score: 0, connected: true, answered: false }],
+  players: [{ id: 'p1', name: '나', score: 0, connected: true, color: 0, answered: false }],
+  chat: [] as {
+    id: number
+    kind: string
+    text: string
+    at: number
+    player: string | null
+    name: string | null
+  }[],
 }
+const line = (id: number, text = `말${id}`) => ({
+  id,
+  kind: 'chat' as const,
+  text,
+  at: 0,
+  player: 'p1',
+  name: '나',
+})
 
 test('room URLs follow the page origin', () => {
   expect(roomSocketUrl({ protocol: 'https:', host: 'utamowa.example' })).toBe(
@@ -104,4 +120,37 @@ test('a failed join shows the error and stops reconnecting', () => {
   expect(room.error.value).toBe('방을 찾을 수 없어요.')
   expect(room.status.value).toBe('closed')
   expect(FakeSocket.all).toHaveLength(1)
+})
+
+test('chat lines arrive live, survive snapshots and reset with a new game', () => {
+  const room = useQuizRoom(() => 'ws://test')
+  room.create('나')
+  const socket = FakeSocket.all[0]!
+  socket.open()
+  socket.receive({
+    type: 'welcome',
+    you: { id: 'p1', token: 't' },
+    room: { ...snapshot, chat: [line(1)] },
+  })
+  socket.receive({ type: 'chat', message: line(2) })
+  socket.receive({ type: 'chat', message: line(2) }) // duplicate ignored
+  expect(room.chat.value.map((m) => m.id)).toEqual([1, 2])
+  room.send({ type: 'chat', text: '정답일까' })
+  expect(socket.sent.at(-1)).toEqual({ type: 'chat', text: '정답일까' })
+  socket.receive({
+    type: 'room',
+    room: { ...snapshot, chat: [line(1), line(2), line(3, '나님 정답!')] },
+  })
+  expect(room.chat.value.map((m) => m.id)).toEqual([1, 2, 3])
+  socket.receive({ type: 'room', room: { ...snapshot, chat: [] } }) // a new game clears the chat
+  expect(room.chat.value).toEqual([])
+  socket.receive({ type: 'error', code: 'too_early', message: '노래가 시작된 뒤에 맞혀 주세요.' })
+  expect(room.errorCode.value).toBe('too_early')
+  expect(room.status.value).toBe('open') // a chat error does not drop the room
+})
+
+test('mergeChat keeps older local lines only when they continue the snapshot', () => {
+  expect(mergeChat([line(1), line(2)], [line(3), line(4)]).map((m) => m.id)).toEqual([1, 2, 3, 4])
+  expect(mergeChat([line(1)], [line(5)]).map((m) => m.id)).toEqual([5])
+  expect(mergeChat([line(1)], [])).toEqual([])
 })

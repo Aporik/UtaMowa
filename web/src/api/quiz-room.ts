@@ -1,12 +1,32 @@
-// Multiplayer original-song title quiz rooms (beta). Rooms live in the API process only.
+// Multiplayer title quiz rooms (beta): original MVs, covers or utawaku. Rooms live in the API process only.
 import { isMock } from './config'
 import { request } from './http'
 
-export const ROOM_COUNTS = [5, 10, 15, 20] as const
+/** 10..100 by tens */
+export const ROOM_COUNTS = Array.from({ length: 10 }, (_, i) => (i + 1) * 10)
 export const ROOM_LISTEN_SECONDS = [15, 20, 30] as const
 export const ROOM_AGENCIES = ['KAMITSUBAKI', 'RK Music', 'RIOT MUSIC', 'Re:AcT'] as const
 export const ROOM_MAX_PLAYERS = 8
 export const ROOM_NAME_MAX = 12
+export const ROOM_CHAT_MAX = 50
+/** chat: first to type the title scores (faster = more) · choice: four options, scored when time runs out */
+export const ROOM_MODES = [
+  { value: 'chat', label: '채팅으로 맞히기' },
+  { value: 'choice', label: '4지선다' },
+] as const
+export type RoomMode = (typeof ROOM_MODES)[number]['value']
+/** What is played: original MVs, singers' cover videos or songs from singing streams */
+export const ROOM_SOURCES = [
+  { value: 'original', label: '오리지널 MV', year: 'MV 공개 연도', unit: '곡' },
+  { value: 'cover', label: '커버', year: '영상 올라온 연도', unit: '곡' },
+  { value: 'utawaku', label: '우타와꾸', year: '방송 연도', unit: '곡' },
+] as const
+export type RoomSource = (typeof ROOM_SOURCES)[number]['value']
+export function roomSource(value: RoomSource | undefined) {
+  return ROOM_SOURCES.find((s) => s.value === value) ?? ROOM_SOURCES[0]
+}
+/** Points for each correct pick in the choice mode */
+export const ROOM_CHOICE_POINTS = 100
 
 export interface RoomPool {
   total: number
@@ -17,18 +37,32 @@ export interface RoomSettings {
   count: number
   listen_seconds: number
   agencies: string[]
+  mode: RoomMode
+  source: RoomSource
 }
 export interface RoomPlayer {
   id: string
   name: string
   score: number
   connected: boolean
+  /** 0..7, lowest free slot when joining; picks the player's name color */
+  color: number
+  /** Answered the current question (choice mode pick, or solved it in the chat mode) */
   answered: boolean
 }
 export interface RoomOption {
   title: string
   title_ko: string | null
   artist: string
+}
+export interface RoomChatMessage {
+  id: number
+  /** chat: anyone's line (wrong guesses stay visible) · correct: "OO님 정답!" · system: room notice */
+  kind: 'chat' | 'correct' | 'part' | 'system'
+  text: string
+  at: number
+  player: string | null
+  name: string | null
 }
 export interface RoomQuestion {
   index: number
@@ -37,13 +71,38 @@ export interface RoomQuestion {
   listen_seconds: number
   /** Server epoch milliseconds when everyone starts playing */
   play_at: number
-  options: RoomOption[]
-  my_choice: number | null
+  /** chat mode: first consonants of the Korean reading, sent when 5 seconds are left and nobody has it */
+  hint?: { label: string; text: string }[]
+  /** choice mode only */
+  options?: RoomOption[]
+  my_choice?: number | null
 }
+export interface RoomSong {
+  title: string
+  clean_title: string
+  title_ko: string | null
+  ko_translation: string | null
+  ko_reading: string | null
+  artist: string
+  /** covers and utawaku: who released the song */
+  original_artist?: string | null
+  /** chat mode partial answer: MV/cover publish year, or the stream's broadcast year for utawaku */
+  year: number | null
+  video_id: string
+}
+export type RoomPartKind = 'artist' | 'year'
+/** Chat mode points for the first to name a singer / the year, before or after the title */
+export const ROOM_PART_POINTS: Record<RoomPartKind, number> = { artist: 300, year: 100 }
+export const ROOM_PART_LABELS: Record<RoomPartKind, string> = { artist: '가수', year: '연도' }
 export interface RoomReveal {
-  correct: number
-  song: { title: string; title_ko: string | null; artist: string; video_id: string }
-  results: { player: string; choice: number; correct: boolean; points: number; seconds: number }[]
+  song: RoomSong
+  /** First player who typed the title, or null when nobody did in time */
+  winner: { player: string; name: string; points: number; seconds: number } | null
+  /** chat mode: who named the singer / the MV year first (partial points) */
+  parts?: { kind: RoomPartKind; player: string; name: string; points: number }[]
+  /** choice mode only: the right option and every player's pick */
+  correct?: number
+  results?: { player: string; choice: number; correct: boolean; points: number }[]
 }
 export interface RoomRank {
   player: string
@@ -61,6 +120,8 @@ export interface RoomSnapshot {
   total: number
   server_now: number
   players: RoomPlayer[]
+  /** Recent chat (last 30), so a reconnecting player sees the conversation */
+  chat: RoomChatMessage[]
   question?: RoomQuestion
   reveal?: RoomReveal
   ranking?: RoomRank[]
@@ -68,6 +129,7 @@ export interface RoomSnapshot {
 export type RoomServerMessage =
   | { type: 'welcome'; you: { id: string; token: string }; room: RoomSnapshot }
   | { type: 'room'; room: RoomSnapshot }
+  | { type: 'chat'; message: RoomChatMessage }
   | { type: 'pong'; server_now: number }
   | { type: 'error'; code: string; message: string }
 export type RoomClientMessage =
@@ -75,18 +137,19 @@ export type RoomClientMessage =
   | { type: 'join'; code: string; name: string; token?: string | null }
   | { type: 'settings'; settings: Partial<RoomSettings> }
   | { type: 'start' }
+  | { type: 'chat'; text: string }
   | { type: 'answer'; index: number; choice: number }
   | { type: 'next' }
   | { type: 'ping' }
 
-export function roomPool(signal?: AbortSignal): Promise<RoomPool> {
+export function roomPool(source: RoomSource = 'original', signal?: AbortSignal): Promise<RoomPool> {
   if (isMock)
     return Promise.resolve({
       total: 0,
       min_songs: 4,
       agencies: ROOM_AGENCIES.map((name) => ({ name, count: 0 })),
     })
-  return request<RoomPool>('/api/quiz/rooms/pool', signal)
+  return request<RoomPool>(`/api/quiz/rooms/pool?source=${source}`, signal)
 }
 
 export function roomSocketUrl(location: Pick<Location, 'protocol' | 'host'> = window.location) {

@@ -4,7 +4,7 @@ import secrets
 import time
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -30,25 +30,26 @@ class RoomPool(BaseModel):
     agencies: list[PoolAgency]
 
 
-def _load_songs() -> list[pool.Song]:
+def _load_songs(source: str) -> list[pool.Song]:
     with catalog_runtime_session() as session:
-        return pool.load(session)
+        return pool.load(session, source)
 
 
-async def _songs() -> list[pool.Song]:
-    return await run_in_threadpool(_load_songs)
+async def _songs(source: str) -> list[pool.Song]:
+    return await run_in_threadpool(_load_songs, source)
 
 
 hub = Hub(_songs)
 
 
 @router.get('/pool', response_model=RoomPool, dependencies=[Depends(require_api_key)])
-def room_pool(session: Annotated[Session, Depends(get_catalog_session)], response: Response):
-    """Original MV counts for the room setup screen (cached for 10 minutes)."""
+def room_pool(session: Annotated[Session, Depends(get_catalog_session)], response: Response,
+              source: Annotated[str, Query(pattern='^(original|cover|utawaku)$')] = 'original'):
+    """Clip counts per source for the room setup screen (cached for 10 minutes)."""
     if not settings.quiz_rooms_enabled:
         raise HTTPException(404, 'Not Found')
     response.headers['Cache-Control'] = 'private, max-age=300'
-    return pool.summary(pool.load(session))
+    return pool.summary(pool.load(session, source))
 
 
 @router.websocket('/ws')
@@ -94,6 +95,8 @@ async def room_socket(websocket: WebSocket):
                     await hub.update_settings(room, player, data.get('settings') or {})
                 elif kind == 'start':
                     await hub.start(room, player)
+                elif kind == 'chat':
+                    await hub.chat(room, player, data)
                 elif kind == 'answer':
                     await hub.answer(room, player, data)
                 elif kind == 'next':

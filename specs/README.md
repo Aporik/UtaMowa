@@ -19,7 +19,7 @@
 | [016-original-lyrics-review](016-original-lyrics-review/spec.md) | 오리지널 곡 가사 후보 수집과 검토 후 등록 | 후보·직접 입력 파일 생성, 검토·등록 대기 |
 | [017-released-cover-exclusion](017-released-cover-exclusion/spec.md) | 오리지널 곡 목록에서 발매 커버 음원 제외 | 로컬 구현·실데이터 읽기 확인, 배포 남음 |
 | [018-original-worldcup](018-original-worldcup/spec.md) | 곡 월드컵(오리지널·커버, 소속사·아티스트·무작위, 16~128강)과 결과 통계·랭킹 | 로컬 구현·브라우저 검증, 배포·migration 008 남음 |
-| [020-quiz-rooms](020-quiz-rooms/spec.md) | 같이 맞추기: 방 코드·초대 링크로 모여 오리지널 MV를 같이 듣고 제목 4지선다(WebSocket, 베타) | 로컬 구현·검증, 배포 남음 |
+| [020-quiz-rooms](020-quiz-rooms/spec.md) | 같이 맞추기: 방 코드·초대 링크로 모여 오리지널 MV·커버·우타와꾸를 같이 듣고 채팅(가수·연도 부분 점수)이나 4지선다로 제목 맞히기(WebSocket, 베타) | 로컬 구현·검증, 배포 남음 |
 | [019-utawaku-recommend](019-utawaku-recommend/spec.md) | 우타와꾸 가창 기반 아티스트 추천(곡 선택·태그 6그룹), LLM 추정 태그와 Claude·Codex 분담 태깅 | 테스트 단계 로컬 구현, 태그 확장·검수·배포 남음 |
 
 014는 2026-11-21 `003-original-song-availability`로 만들었으나 기존 `003-artist-catalog`와 번호가 겹쳐 2026-11-23 014로 바꿨다. 새 스펙은 기존 최대 번호 다음 번호를 쓴다.

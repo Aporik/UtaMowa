@@ -142,3 +142,53 @@ def public_video_durations(session, video_ids):
       WHERE platform='youtube' AND platform_video_id=ANY(:ids) AND archived_at IS NULL
         AND availability='public' AND duration_seconds IS NOT NULL"""), {'ids': list(video_ids)}).all()
     return dict(rows)
+
+
+def utawaku_room_rows(session, excluded=(), per_song=6):
+    """Room quiz (utawaku source): up to ``per_song`` playable solo performances per song, one per singer,
+    picked at random, with what `_singer_playback_end` needs and the broadcast year (Asia/Seoul)."""
+    rows = session.execute(text(f"""WITH pick AS (SELECT DISTINCT ON (p.song_id,pa.artist_id)
+        p.id performance_id,p.song_id,pa.artist_id,p.archive_id,p.start_seconds,p.end_seconds,
+        v.platform_video_id video_id,v.duration_seconds video_duration_seconds,
+        EXTRACT(YEAR FROM l.broadcast_at AT TIME ZONE 'Asia/Seoul')::int broadcast_year
+        {SINGLE_SINGER} AND {PLAYABLE} AND {NOT_EXCLUDED} AND p.start_seconds IS NOT NULL
+        ORDER BY p.song_id,pa.artist_id,random()),
+      few AS (SELECT * FROM (SELECT pick.*,row_number() OVER (PARTITION BY song_id ORDER BY random()) rn
+                             FROM pick) z WHERE rn<=:per_song),
+      lengths AS (SELECT r.song_id,
+          round(percentile_cont(0.5) WITHIN GROUP (ORDER BY r.duration_ms)/1000) song_seconds
+        FROM recordings r WHERE r.song_id IN (SELECT song_id FROM few) AND r.archived_at IS NULL
+          AND r.duration_ms BETWEEN 60000 AND 900000 GROUP BY r.song_id)
+      SELECT few.*,lengths.song_seconds,
+        (SELECT min(n.start_seconds) FROM performances n WHERE n.archive_id=few.archive_id
+           AND n.archived_at IS NULL AND n.start_seconds>few.start_seconds) next_start_seconds
+      FROM few LEFT JOIN lengths USING (song_id)"""),
+        {'excluded': list(excluded), 'per_song': per_song}).mappings()
+    return [dict(row) for row in rows]
+
+
+def song_aliases(session, song_ids):
+    rows = session.execute(text('SELECT song_id,alias FROM song_aliases WHERE song_id=ANY(:ids)'),
+                           {'ids': list(song_ids)}).all()
+    aliases = {}
+    for song_id, alias in rows:
+        aliases.setdefault(song_id, []).append(alias)
+    return aliases
+
+
+def recording_songs(session, recording_ids):
+    """song_id -> lowest recording id among ``recording_ids`` linked to it."""
+    rows = session.execute(text("""SELECT song_id,min(id) FROM recordings WHERE id=ANY(:ids)
+      AND song_id IS NOT NULL AND archived_at IS NULL GROUP BY song_id"""), {'ids': list(recording_ids)}).all()
+    return dict(rows)
+
+
+def video_years(session, video_ids):
+    """platform_video_id -> YouTube publish year (Asia/Seoul) for videos with a known publish time."""
+    if not video_ids:
+        return {}
+    rows = session.execute(text("""SELECT platform_video_id,
+        EXTRACT(YEAR FROM published_at AT TIME ZONE 'Asia/Seoul')::int FROM videos
+      WHERE platform='youtube' AND platform_video_id=ANY(:ids) AND archived_at IS NULL
+        AND published_at IS NOT NULL"""), {'ids': list(video_ids)}).all()
+    return dict(rows)

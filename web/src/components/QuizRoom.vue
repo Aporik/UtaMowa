@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// "같이 맞추기" (beta): friends join a room by code or invite link, hear the same original-song MV
-// clip at the same time and pick its title; faster correct answers score more. Nothing is saved.
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+// "같이 맞추기" (beta): friends join a room by code or invite link and hear the same original-song MV
+// clip at the same time. Chat mode: type the title; the first correct answer scores (faster scores
+// more) and reveals it, wrong guesses stay in the chat. Choice mode: pick one of four titles; every
+// correct pick scores when time runs out. Nothing is saved.
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowRight,
@@ -13,14 +15,22 @@ import {
   LogOut,
   Play,
   RotateCcw,
+  Send,
   Users,
   WifiOff,
   X,
 } from '@lucide/vue'
 import {
   ROOM_AGENCIES,
+  ROOM_CHAT_MAX,
+  ROOM_CHOICE_POINTS,
+  ROOM_PART_LABELS,
+  ROOM_PART_POINTS,
+  ROOM_SOURCES,
+  roomSource,
   ROOM_COUNTS,
   ROOM_LISTEN_SECONDS,
+  ROOM_MODES,
   ROOM_MAX_PLAYERS,
   ROOM_NAME_MAX,
   roomInviteUrl,
@@ -30,18 +40,23 @@ import {
 import { isMock } from '@/api/config'
 import { useResource } from '@/composables/useResource'
 import { useQuizRoom } from '@/composables/useQuizRoom'
-import { displayName } from '@/lib/display-name'
 import RoomClipPlayer from '@/components/RoomClipPlayer.vue'
 import { Button } from '@/components/ui/button'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 const NAME_KEY = 'utamowa-room-name'
 const route = useRoute()
 const router = useRouter()
-const { room, me, status, error, isHost, serverNow, create, join, leave, send } = useQuizRoom()
-const { data: pool, error: poolError } = useResource((signal) => roomPool(signal), [])
+const { room, me, status, error, errorCode, chat, isHost, serverNow, create, join, leave, send } =
+  useQuizRoom()
+const source = computed(() => roomSource(room.value?.settings.source))
+const { data: pool, error: poolError } = useResource(
+  (signal) => roomPool(source.value.value, signal),
+  [() => source.value.value],
+)
 
 function loadName() {
   try {
@@ -121,7 +136,6 @@ const hostName = computed(
 // Question
 const question = computed(() => room.value?.question ?? null)
 const reveal = computed(() => room.value?.reveal ?? null)
-const myChoice = computed(() => question.value?.my_choice ?? null)
 const now = ref(serverNow())
 const clock = setInterval(() => (now.value = serverNow()), 200)
 onBeforeUnmount(() => clearInterval(clock))
@@ -133,12 +147,22 @@ const countdown = computed(() => {
   const left = q.play_at + q.listen_seconds * 1000 - now.value
   return { phase: 'listen' as const, seconds: Math.max(0, Math.ceil(left / 1000)) }
 })
+/** Name color the server gave each player (same on every screen); departed players have none. */
+function nameClass(playerId: string | null) {
+  const color = room.value?.players.find((p) => p.id === playerId)?.color
+  return color == null ? 'room-name' : `room-name room-name-${color}`
+}
+const scoreboard = computed(() =>
+  [...(room.value?.players ?? [])].sort((a, b) => b.score - a.score),
+)
+const choiceMode = computed(() => room.value?.settings.mode === 'choice')
+const myChoice = computed(() => question.value?.my_choice ?? null)
 function answer(choice: number) {
   if (!question.value || myChoice.value != null || room.value?.state !== 'question') return
   send({ type: 'answer', index: question.value.index, choice })
 }
 function optionState(index: number) {
-  if (reveal.value) {
+  if (reveal.value?.correct != null) {
     if (index === reveal.value.correct) return 'correct'
     if (index === myChoice.value) return 'wrong'
     return 'dim'
@@ -146,21 +170,66 @@ function optionState(index: number) {
   return index === myChoice.value ? 'picked' : ''
 }
 function pickedBy(index: number) {
-  if (!reveal.value || !room.value) return []
-  return reveal.value.results
+  return (reveal.value?.results ?? [])
     .filter((r) => r.choice === index)
-    .map((r) => room.value?.players.find((p) => p.id === r.player)?.name ?? '')
+    .map((r) => ({ id: r.player, name: room.value?.players.find((p) => p.id === r.player)?.name }))
+    .filter((p) => p.name)
 }
-const myResult = computed(() => reveal.value?.results.find((r) => r.player === me.value) ?? null)
-const scoreboard = computed(() =>
-  [...(room.value?.players ?? [])].sort((a, b) => b.score - a.score),
-)
+const myResult = computed(() => reveal.value?.results?.find((r) => r.player === me.value) ?? null)
+const rightCount = computed(() => (reveal.value?.results ?? []).filter((r) => r.correct).length)
 function pointsOf(playerId: string) {
-  return reveal.value?.results.find((r) => r.player === playerId)?.points ?? null
+  if (choiceMode.value) return reveal.value?.results?.find((r) => r.player === playerId)?.points
+  const parts = (reveal.value?.parts ?? [])
+    .filter((p) => p.player === playerId)
+    .reduce((sum, p) => sum + p.points, 0)
+  return (reveal.value?.winner?.player === playerId ? reveal.value.winner.points : 0) + parts
 }
-function optionTitle(title: string, titleKo: string | null) {
-  return displayName(title, titleKo)
+const revealExtras = computed(() => {
+  const song = reveal.value?.song
+  if (!song) return []
+  return [
+    { label: '원제', value: song.title !== song.clean_title ? song.title : null },
+    { label: '번역', value: song.ko_translation },
+    { label: '독음', value: song.ko_reading },
+    { label: '원곡 가수', value: song.original_artist },
+    { label: source.value.year, value: song.year ? `${song.year}년` : null },
+  ].filter((row) => row.value)
+})
+
+// Chat: answers are typed here; the server judges them while the clip plays.
+const CHAT_NOTICE_CODES = ['slow', 'too_early', 'spoiler', 'claimed']
+const draft = ref('')
+const chatLog = ref<HTMLElement>()
+const chatNotice = computed(() => (CHAT_NOTICE_CODES.includes(errorCode.value) ? error.value : ''))
+const roomError = computed(() => (chatNotice.value ? '' : error.value))
+let noticeTimer: ReturnType<typeof setTimeout> | undefined
+watch(chatNotice, (value) => {
+  clearTimeout(noticeTimer)
+  if (value) noticeTimer = setTimeout(() => (error.value = ''), 3000)
+})
+onBeforeUnmount(() => clearTimeout(noticeTimer))
+const chatPlaceholder = computed(() => {
+  if (room.value?.state === 'question' && !reveal.value && choiceMode.value)
+    return '채팅 입력 (정답이 보이는 글은 보내지 않아요)'
+  if (room.value?.state === 'question' && !reveal.value)
+    return countdown.value?.phase === 'ready'
+      ? '노래가 시작되면 제목을 입력하세요'
+      : '제목·가수·연도를 입력하고 엔터'
+  return '채팅 입력'
+})
+function sendChat() {
+  const text = draft.value.trim()
+  if (!text) return
+  send({ type: 'chat', text: text.slice(0, ROOM_CHAT_MAX) })
+  draft.value = ''
 }
+watch(
+  () => chat.value[chat.value.length - 1]?.id,
+  async () => {
+    await nextTick()
+    if (chatLog.value) chatLog.value.scrollTop = chatLog.value.scrollHeight
+  },
+)
 </script>
 
 <template>
@@ -171,8 +240,9 @@ function optionTitle(title: string, titleKo: string | null) {
   <!-- Entry -->
   <section v-else-if="!room" class="quiz-intro room-entry" aria-label="같이 맞추기 입장">
     <p class="quiz-lead">
-      친구들과 같은 방에 들어가 오리지널 곡 MV를 같은 시간에 듣고, 누가 먼저 제목을 맞히는지 겨뤄요.
-      빨리 맞힐수록 점수가 높아요.
+      친구들과 같은 방에 들어가 오리지널 곡 MV·커버·우타와꾸를 같은 시간에 듣고 제목을 맞혀요.
+      채팅에 제목을 먼저 치는 사람이 점수를 얻는 방식과, 4지선다로 고르고 시간이 끝나면 맞힌 사람
+      모두 점수를 얻는 방식 중에서 방장이 골라요.
       <span class="room-beta">베타</span>
     </p>
     <FieldGroup>
@@ -244,7 +314,7 @@ function optionTitle(title: string, titleKo: string | null) {
         </Button>
       </div>
     </div>
-    <p v-if="error" class="worldcup-pool" role="alert">{{ error }}</p>
+    <p v-if="roomError" class="worldcup-pool" role="alert">{{ roomError }}</p>
 
     <!-- Lobby -->
     <template v-if="room.state === 'lobby' || room.state === 'loading'">
@@ -260,7 +330,7 @@ function optionTitle(title: string, titleKo: string | null) {
       <ul class="room-players">
         <li v-for="player in room.players" :key="player.id" :class="{ me: player.id === me }">
           <Crown v-if="player.id === room.host" class="room-crown" aria-label="방장" />
-          <span>{{ player.name }}</span>
+          <span :class="nameClass(player.id)">{{ player.name }}</span>
           <span v-if="player.id === me" class="quiz-muted">(나)</span>
           <WifiOff v-if="!player.connected" class="room-offline-icon" aria-label="연결 끊김" />
         </li>
@@ -268,19 +338,66 @@ function optionTitle(title: string, titleKo: string | null) {
 
       <FieldGroup class="room-settings">
         <Field>
-          <FieldLabel>문제 수</FieldLabel>
+          <FieldLabel>문제 종류</FieldLabel>
           <ToggleGroup
             type="single"
             variant="outline"
-            :model-value="String(room.settings.count)"
+            :model-value="room.settings.source"
             :disabled="!isHost"
-            aria-label="문제 수"
-            @update:model-value="(v) => v && changeSettings({ count: Number(v) })"
+            aria-label="문제 종류"
+            @update:model-value="
+              (v) => v && changeSettings({ source: v as RoomSettings['source'] })
+            "
           >
-            <ToggleGroupItem v-for="n in ROOM_COUNTS" :key="n" :value="String(n)">
-              {{ n }}문제
+            <ToggleGroupItem v-for="s in ROOM_SOURCES" :key="s.value" :value="s.value">
+              {{ s.label }}
             </ToggleGroupItem>
           </ToggleGroup>
+        </Field>
+        <Field>
+          <FieldLabel>맞히는 방식</FieldLabel>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            :model-value="room.settings.mode"
+            :disabled="!isHost"
+            aria-label="맞히는 방식"
+            @update:model-value="(v) => v && changeSettings({ mode: v as RoomSettings['mode'] })"
+          >
+            <ToggleGroupItem v-for="m in ROOM_MODES" :key="m.value" :value="m.value">
+              {{ m.label }}
+            </ToggleGroupItem>
+          </ToggleGroup>
+          <p class="worldcup-hint">
+            <template v-if="room.settings.mode === 'choice'">
+              보기 4개 중 하나를 골라요(한 번만). 시간이 끝나면 정답을 공개하고 맞힌 사람 모두
+              {{ ROOM_CHOICE_POINTS }}점을 얻어요.
+            </template>
+            <template v-else>
+              채팅에 제목·가수·{{ source.year }}를 쳐서 맞혀요. 각각 가장 먼저 친 사람만 점수를 얻고
+              순서는 상관없어요. 제목 500~1000점(빨리 맞힐수록 높음), 가수 이름 +{{
+                ROOM_PART_POINTS.artist
+              }}점, {{ source.year }}(예: 2024) +{{ ROOM_PART_POINTS.year }}점. 셋 다 나오거나
+              시간이 끝나면 정답을 공개해요.
+            </template>
+          </p>
+        </Field>
+        <Field>
+          <FieldLabel for="room-count">문제 수</FieldLabel>
+          <NativeSelect
+            id="room-count"
+            class="room-count"
+            :model-value="String(room.settings.count)"
+            :disabled="!isHost"
+            @update:model-value="changeSettings({ count: Number($event) })"
+          >
+            <NativeSelectOption v-for="n in ROOM_COUNTS" :key="n" :value="String(n)">
+              {{ n }}문제
+            </NativeSelectOption>
+          </NativeSelect>
+          <p v-if="scopeCount != null && scopeCount < room.settings.count" class="worldcup-hint">
+            고른 범위에 {{ scopeCount }}곡뿐이라 {{ scopeCount }}문제만 나와요.
+          </p>
         </Field>
         <Field>
           <FieldLabel>듣는 시간</FieldLabel>
@@ -338,9 +455,19 @@ function optionTitle(title: string, titleKo: string | null) {
           <p class="worldcup-hint">
             <template v-if="poolError">{{ poolError }}</template>
             <template v-else>
-              공식 채널 MV가 있는 오리지널 곡
+              <template v-if="source.value === 'cover'">
+                가수 본인 채널의 커버 영상(곡이 확인된 것)
+              </template>
+              <template v-else-if="source.value === 'utawaku'">
+                공개 우타와꾸 아카이브에서 혼자 부른 곡(콜라보 방송 제외)
+              </template>
+              <template v-else>공식 채널 MV가 있는 오리지널 곡</template>
               <template v-if="scopeCount != null">{{ scopeCount }}곡</template>
-              중에서 나와요. 보기는 가능하면 같은 가수의 다른 곡으로 채워요.
+              중에서 나와요.
+              <template v-if="room.settings.mode === 'chat'">
+                원제·한국어 제목·번역·독음 모두 정답이고 띄어쓰기와 대소문자는 상관없어요.
+              </template>
+              <template v-else>보기는 가능하면 같은 가수의 다른 곡으로 채워요.</template>
             </template>
           </p>
         </Field>
@@ -375,15 +502,25 @@ function optionTitle(title: string, titleKo: string | null) {
 
       <h2 class="quiz-question">
         <template v-if="reveal">
-          「{{ optionTitle(reveal.song.title, reveal.song.title_ko) }}」
+          「{{ reveal.song.clean_title }}」
           <span>{{ reveal.song.artist }}</span>
         </template>
         <template v-else>
           이 곡의 제목은?
           <span v-if="countdown?.phase === 'ready'">{{ countdown.seconds }}초 뒤 시작해요</span>
-          <span v-else>남은 시간 {{ countdown?.seconds }}초</span>
+          <span v-else-if="choiceMode">
+            남은 시간 {{ countdown?.seconds }}초 · 보기에서 고르세요
+          </span>
+          <span v-else>남은 시간 {{ countdown?.seconds }}초 · 채팅으로 제목을 입력하세요</span>
         </template>
       </h2>
+      <p v-if="question.hint?.length && !reveal" class="room-hint" role="status">
+        초성 힌트
+        <span v-for="row in question.hint" :key="row.label" class="room-hint-row">
+          {{ row.label }}
+          <strong>{{ row.text }}</strong>
+        </span>
+      </p>
 
       <div class="quiz-listen">
         <RoomClipPlayer
@@ -396,7 +533,7 @@ function optionTitle(title: string, titleKo: string | null) {
         />
       </div>
 
-      <div class="quiz-choices room-choices">
+      <div v-if="choiceMode && question.options" class="quiz-choices room-choices">
         <button
           v-for="(option, index) in question.options"
           :key="index"
@@ -407,24 +544,57 @@ function optionTitle(title: string, titleKo: string | null) {
           @click="answer(index)"
         >
           <span class="min-w-0">
-            <span class="quiz-choice-name">{{ optionTitle(option.title, option.title_ko) }}</span>
+            <span class="quiz-choice-name">{{ option.title }}</span>
             <span class="quiz-muted">{{ option.artist }}</span>
-            <span v-if="reveal && pickedBy(index).length" class="room-picked">
-              {{ pickedBy(index).join(', ') }}
+            <span v-if="pickedBy(index).length" class="room-picked">
+              <span v-for="p in pickedBy(index)" :key="p.id" :class="nameClass(p.id)">
+                {{ p.name }}
+              </span>
             </span>
           </span>
           <Check v-if="optionState(index) === 'correct'" class="quiz-choice-mark" />
           <X v-else-if="optionState(index) === 'wrong'" class="quiz-choice-mark" />
         </button>
       </div>
+      <p v-if="choiceMode && !reveal && myChoice != null" class="quiz-muted" role="status">
+        골랐어요. 시간이 끝나면 정답을 공개해요.
+      </p>
 
-      <div v-if="reveal" class="quiz-feedback" role="status">
-        <p :class="myResult?.correct ? 'quiz-correct' : 'quiz-wrong'">
-          <template v-if="myResult?.correct">
-            정답! +{{ myResult.points }}점 ({{ myResult.seconds }}초)
+      <div v-if="reveal" class="quiz-feedback room-reveal" role="status">
+        <dl v-if="revealExtras.length" class="room-reveal-meta">
+          <template v-for="row in revealExtras" :key="row.label">
+            <dt>{{ row.label }}</dt>
+            <dd>{{ row.value }}</dd>
           </template>
+        </dl>
+        <p v-if="choiceMode" :class="myResult?.correct ? 'quiz-correct' : 'quiz-wrong'">
+          <template v-if="myResult?.correct">정답! +{{ myResult.points }}점</template>
           <template v-else-if="myResult">아쉬워요. 0점</template>
-          <template v-else>시간이 끝났어요. 0점</template>
+          <template v-else>시간 안에 고르지 못했어요. 0점</template>
+        </p>
+        <p v-if="choiceMode" class="quiz-muted">
+          {{ room.players.length }}명 중 {{ rightCount }}명 정답
+        </p>
+        <p
+          v-else
+          :class="reveal.winner?.player === me ? 'quiz-correct' : reveal.winner ? '' : 'quiz-wrong'"
+        >
+          <template v-if="reveal.winner?.player === me">
+            정답! +{{ reveal.winner.points }}점 ({{ reveal.winner.seconds }}초)
+          </template>
+          <template v-else-if="reveal.winner">
+            {{ reveal.winner.name }}님이 {{ reveal.winner.seconds }}초 만에 맞혔어요. +{{
+              reveal.winner.points
+            }}점
+          </template>
+          <template v-else>아무도 못 맞혔어요.</template>
+        </p>
+        <p v-if="!choiceMode && reveal.parts?.length" class="quiz-muted">
+          <template v-for="(part, i) in reveal.parts" :key="part.kind">
+            {{ i ? ' · ' : '' }}{{ ROOM_PART_LABELS[part.kind] }}
+            <strong :class="nameClass(part.player)">{{ part.name }}</strong>
+            +{{ part.points }}점
+          </template>
         </p>
         <Button v-if="isHost" size="lg" @click="send({ type: 'next' })">
           {{ room.index + 1 < room.total ? '다음 문제' : '결과 보기' }}
@@ -432,26 +602,6 @@ function optionTitle(title: string, titleKo: string | null) {
         </Button>
         <p v-else class="quiz-muted">방장이 넘기거나 잠시 후 자동으로 넘어가요.</p>
       </div>
-      <p v-else-if="myChoice != null" class="quiz-muted" role="status">
-        답을 냈어요. 다른 사람을 기다리는 중…
-      </p>
-
-      <ol class="room-scoreboard" aria-label="점수">
-        <li v-for="player in scoreboard" :key="player.id" :class="{ me: player.id === me }">
-          <span class="room-score-name">
-            <Crown v-if="player.id === room.host" class="room-crown" aria-label="방장" />
-            {{ player.name }}
-            <WifiOff v-if="!player.connected" class="room-offline-icon" aria-label="연결 끊김" />
-          </span>
-          <span v-if="!reveal" class="quiz-muted">
-            {{ player.answered ? '답함' : '고르는 중' }}
-          </span>
-          <span v-else-if="pointsOf(player.id)" class="quiz-correct">
-            +{{ pointsOf(player.id) }}
-          </span>
-          <strong>{{ player.score }}점</strong>
-        </li>
-      </ol>
     </template>
 
     <!-- Finished -->
@@ -490,5 +640,71 @@ function optionTitle(title: string, titleKo: string | null) {
       <Headphones class="inline size-4" />
       준비 중…
     </p>
+
+    <div class="room-chat" aria-label="채팅">
+      <ol ref="chatLog" class="room-chat-log" aria-live="polite">
+        <li
+          v-for="message in chat"
+          :key="message.id"
+          class="room-chat-line"
+          :class="[message.kind, { me: message.player === me }]"
+        >
+          <template v-if="message.kind === 'chat'">
+            <strong :class="nameClass(message.player)">{{ message.name }}</strong>
+            {{ message.text }}
+          </template>
+          <template v-else>{{ message.text }}</template>
+        </li>
+        <li v-if="!chat.length" class="room-chat-line system">
+          <template v-if="choiceMode">채팅으로 이야기를 나눠 보세요.</template>
+          <template v-else>
+            노래가 시작되면 채팅에 제목·가수·연도를 쳐 보세요. 틀린 답도 모두에게 보여요.
+          </template>
+        </li>
+      </ol>
+      <form class="room-chat-form" @submit.prevent="sendChat">
+        <Input
+          v-model="draft"
+          :maxlength="ROOM_CHAT_MAX"
+          enterkeyhint="send"
+          autocomplete="off"
+          aria-label="채팅 입력"
+          :placeholder="chatPlaceholder"
+          :disabled="status !== 'open'"
+        />
+        <!-- mousedown.prevent keeps the phone keyboard open after sending -->
+        <Button
+          type="submit"
+          size="icon"
+          aria-label="보내기"
+          :disabled="!draft.trim() || status !== 'open'"
+          @mousedown.prevent
+        >
+          <Send />
+        </Button>
+      </form>
+      <p v-if="chatNotice" class="room-chat-notice" role="status">{{ chatNotice }}</p>
+    </div>
+
+    <ol
+      v-if="room.state === 'question' || room.state === 'reveal'"
+      class="room-scoreboard"
+      aria-label="점수"
+    >
+      <li v-for="player in scoreboard" :key="player.id" :class="{ me: player.id === me }">
+        <span class="room-score-name">
+          <Crown v-if="player.id === room.host" class="room-crown" aria-label="방장" />
+          <span :class="nameClass(player.id)">{{ player.name }}</span>
+          <WifiOff v-if="!player.connected" class="room-offline-icon" aria-label="연결 끊김" />
+        </span>
+        <span v-if="!reveal && choiceMode" class="quiz-muted">
+          {{ player.answered ? '골랐음' : '고르는 중' }}
+        </span>
+        <span v-else-if="reveal && pointsOf(player.id)" class="quiz-correct">
+          +{{ pointsOf(player.id) }}
+        </span>
+        <strong>{{ player.score }}점</strong>
+      </li>
+    </ol>
   </section>
 </template>

@@ -1,20 +1,36 @@
-"""Original-song MVs for the multiplayer "title quiz" rooms (beta, 2026-12-01).
+"""Clips for the multiplayer "title quiz" rooms (beta, 2026-12-01).
 
-Candidates are the original songs with an official-channel MV, the same list as the world cup's
-"MV만" scope (`explore_songs(kind='original', published_only=True, mv_only=True)`), limited to public
-videos with a known length. Nothing is written; the list is cached in process memory for 10 minutes.
+Three sources, chosen by the host:
+- original: original songs with an official-channel MV, the same list as the world cup's "MV만" scope
+  (`explore_songs(kind='original', published_only=True, mv_only=True)`), public videos with a known length.
+- cover: singers' own solo cover videos, the "누가 불렀게?" cover pool (`quiz.cover_data`), only covers whose
+  title matched a song. The year is the video's YouTube publish year.
+- utawaku: solo setlist rows of public singing streams outside collab streams, the "누가 불렀게?" rules;
+  up to six singers per song. The clip stays inside the song; the year is the stream's broadcast year.
+Nothing is written; each list is cached in process memory for 10 minutes.
+
+In the chat mode players type the title in the room chat; the choice mode also gets four options. Accepted answers per recording come from
+`app/resources/quiz/original_title_answers.json` (clean title, Korean translation and reading, aliases;
+unreviewed model-written data used only for judging). Songs without that data are asked only when their
+title can be typed as is (no kana or kanji).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
+import json
+import logging
+from pathlib import Path
 import random
 import re
 import time
+import unicodedata
 from threading import Lock
 
 from sqlalchemy import text
 
 from app.repositories import quiz as quiz_repository
+from app.services import quiz as quiz_service
 from app.services.catalog_read import CatalogRead
 
 TTL_SECONDS = 600
@@ -23,6 +39,13 @@ SELECTABLE_AGENCIES = ('KAMITSUBAKI', 'RK Music', 'RIOT MUSIC', 'Re:AcT')
 MIN_SONGS = 4
 INTRO_SECONDS = 15
 OUTRO_SECONDS = 10
+ANSWERS_FILE = Path(__file__).resolve().parents[1] / 'resources/quiz/original_title_answers.json'
+FUZZY_MIN_LENGTH = 5  # answers this long accept one typo
+SOURCES = ('original', 'cover', 'utawaku')
+UTAWAKU_PER_SONG = 6      # singers kept per song (one random stream each)
+UTAWAKU_MIN_SECONDS = 30  # shortest usable song segment in a stream
+UTAWAKU_FALLBACK_LISTEN = 30  # segment length when the stream gives no end, length or next song
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -35,6 +58,11 @@ class Song:
     artist_ids: frozenset[int]
     agencies: frozenset[str]
     duration: int
+    artist_names: tuple[str, ...] = ()  # every name and alias of the singers, for the singer bonus
+    year: int | None = None  # MV/cover publish year or stream broadcast year, for the year bonus
+    offset: int = 0  # where the song starts in the video (utawaku: setlist time)
+    aliases: tuple[str, ...] = ()  # song aliases, accepted as titles
+    original_artist: str | None = None  # covers and utawaku: who released the song
 
     @property
     def key(self) -> str:
@@ -45,24 +73,87 @@ def normalize(value: str) -> str:
     return re.sub(r'[\s\W_]+', '', (value or '').casefold())
 
 
-_cache: tuple[float, list[Song]] | None = None
+_cache: dict[str, tuple[float, list[Song]]] = {}
 _lock = Lock()
 
 
-def load(session, now: float | None = None) -> list[Song]:
-    global _cache
+def load(session, source: str = 'original', now: float | None = None) -> list[Song]:
     now = time.monotonic() if now is None else now
     with _lock:
-        if _cache and now - _cache[0] < TTL_SECONDS:
-            return _cache[1]
+        cached = _cache.get(source)
+        if cached and now - cached[0] < TTL_SECONDS:
+            return cached[1]
+    songs = _LOADERS[source](session)
+    with _lock:
+        _cache[source] = (now, songs)
+    return songs
+
+
+def _artists(session) -> dict[int, dict]:
+    """artist_id -> native name, agency and every name/alias (singer bonus answers)."""
+    rows = session.execute(text('''SELECT a.id,a.name_native,g.name_native,
+            ARRAY_REMOVE(ARRAY[a.name_ko,a.name_latin] || ARRAY(SELECT al.alias FROM artist_aliases al
+              WHERE al.artist_id=a.id), NULL) FROM artists a
+            LEFT JOIN agencies g ON g.id=a.agency_id AND g.archived_at IS NULL WHERE a.archived_at IS NULL'''))
+    return {artist_id: dict(name=name, agency=agency, names=tuple(dict.fromkeys([name, *(others or [])])))
+            for artist_id, name, agency, others in rows}
+
+
+def _song_info(session, song_ids) -> dict[int, dict]:
+    """Song master title, Korean title, aliases, original singer and the recording that has answer data."""
+    songs = quiz_repository.songs(session, song_ids)
+    aliases = quiz_repository.song_aliases(session, song_ids)
+    answer_recordings = quiz_repository.recording_songs(session, list(title_answers()))
+    return {song_id: dict(row, aliases=tuple(aliases.get(song_id, ())),
+                          recording_id=answer_recordings.get(song_id)) for song_id, row in songs.items()}
+
+
+def _sung(song: dict, artist: dict, artist_id: int, **fields) -> Song:
+    return Song(recording_id=song['recording_id'], title=song['title'], title_ko=song['title_ko'],
+                artist=artist['name'], artist_ids=frozenset({artist_id}),
+                agencies=frozenset({artist['agency']} - {None}), artist_names=artist['names'],
+                aliases=song['aliases'], original_artist=song['original_artist'], **fields)
+
+
+def _load_cover(session) -> list[Song]:
+    covers = [(artist_id, cover) for artist_id, items in quiz_service.cover_data(session).items()
+              for cover in items if cover['song_id']]
+    artists = _artists(session)
+    info = _song_info(session, {cover['song_id'] for _, cover in covers})
+    years = quiz_repository.video_years(session, {cover['video_id'] for _, cover in covers})
+    return [_sung(info[cover['song_id']], artists[artist_id], artist_id, video_id=cover['video_id'],
+                  duration=int(cover['duration']), year=years.get(cover['video_id']))
+            for artist_id, cover in covers if cover['song_id'] in info and artist_id in artists]
+
+
+def _load_utawaku(session) -> list[Song]:
+    rows = quiz_repository.utawaku_room_rows(session, quiz_service.collab_archives(session), UTAWAKU_PER_SONG)
+    artists = _artists(session)
+    info = _song_info(session, {row['song_id'] for row in rows})
+    songs = []
+    for row in rows:
+        if row['song_id'] not in info or row['artist_id'] not in artists:
+            continue
+        row = dict(row, song_seconds=int(row['song_seconds']) if row['song_seconds'] is not None else None)
+        length = quiz_service._singer_playback_end(row, UTAWAKU_FALLBACK_LISTEN) - row['start_seconds']
+        if length < UTAWAKU_MIN_SECONDS:
+            continue
+        songs.append(_sung(info[row['song_id']], artists[row['artist_id']], row['artist_id'],
+                           video_id=row['video_id'], duration=int(length), offset=int(row['start_seconds']),
+                           year=row['broadcast_year']))
+    return songs
+
+
+def _load_original(session) -> list[Song]:
     items = CatalogRead(session).explore_songs(kind='original', agency='all', q='', order='name', offset=0,
                                                limit=1_000_000, published_only=True, mv_only=True)['items']
-    durations = quiz_repository.public_video_durations(
-        session, sorted({i['youtube_video_id'] for i in items if i.get('youtube_video_id')}))
+    video_ids = sorted({i['youtube_video_id'] for i in items if i.get('youtube_video_id')})
+    durations = quiz_repository.public_video_durations(session, video_ids)
+    years = quiz_repository.video_years(session, video_ids)
+    artists = _artists(session)
     by_name: dict[str, list[tuple[int, str | None]]] = {}
-    for artist_id, name, agency in session.execute(text('''SELECT a.id,a.name_native,g.name_native FROM artists a
-            LEFT JOIN agencies g ON g.id=a.agency_id AND g.archived_at IS NULL WHERE a.archived_at IS NULL''')):
-        by_name.setdefault(name, []).append((artist_id, agency))
+    for artist_id, artist in artists.items():
+        by_name.setdefault(artist['name'], []).append((artist_id, artist['agency']))
     songs, seen = [], set()
     for item in items:
         video_id, title = item.get('youtube_video_id'), (item.get('title') or '').strip()
@@ -74,15 +165,21 @@ def load(session, now: float | None = None) -> list[Song]:
         matched = [m for name in names for m in by_name.get(name, [])]
         songs.append(Song(video_id=video_id, recording_id=item.get('recording_id'), title=title, title_ko=(item.get('title_ko') or '').strip() or None,
                           artist=' · '.join(names), artist_ids=frozenset(a for a, _ in matched),
-                          agencies=frozenset(g for _, g in matched if g), duration=int(duration)))
-    with _lock:
-        _cache = (now, songs)
+                          agencies=frozenset(g for _, g in matched if g), duration=int(duration),
+                          artist_names=tuple(dict.fromkeys([*names, *(n for a, _ in matched for n in artists[a]['names'])])),
+                          year=years.get(video_id)))
     return songs
 
 
+_LOADERS = dict(original=_load_original, cover=_load_cover, utawaku=_load_utawaku)
+
+
 def summary(songs: list[Song]) -> dict:
-    return dict(total=len(songs), min_songs=MIN_SONGS, agencies=[
-        dict(name=name, count=sum(1 for s in songs if name in s.agencies)) for name in SELECTABLE_AGENCIES])
+    """Distinct askable titles (a cover or utawaku song has many clips but is asked once per round)."""
+    answers = title_answers()
+    askable = [s for s in songs if answer_entry(s, answers) is not None]
+    return dict(total=len({s.key for s in askable}), min_songs=MIN_SONGS, agencies=[
+        dict(name=name, count=len({s.key for s in askable if name in s.agencies})) for name in SELECTABLE_AGENCIES])
 
 
 def scoped(songs: list[Song], agencies: list[str]) -> list[Song]:
@@ -93,10 +190,120 @@ def clip_start(song: Song, listen: int, rng: random.Random) -> int:
     """A start inside the song body: skip the intro and keep the listening window before the outro."""
     latest = song.duration - OUTRO_SECONDS - listen
     if latest <= INTRO_SECONDS:
-        return max(0, min(INTRO_SECONDS, song.duration - listen))
+        return song.offset + max(0, min(INTRO_SECONDS, song.duration - listen))
     # Mostly the first half, where the hook usually is, sometimes later.
     upper = INTRO_SECONDS + (latest - INTRO_SECONDS) * (0.6 if rng.random() < 0.75 else 1.0)
-    return int(rng.uniform(INTRO_SECONDS, upper))
+    return song.offset + int(rng.uniform(INTRO_SECONDS, upper))
+
+
+def normalize_answer(value: str) -> str:
+    """Compare typed answers ignoring width, case, spaces, punctuation and katakana/hiragana."""
+    text = unicodedata.normalize('NFKC', value or '').casefold()
+    out = []
+    for ch in text:
+        if not unicodedata.category(ch)[0] in 'LN':
+            continue
+        if 'ァ' <= ch <= 'ヶ':  # katakana -> hiragana
+            ch = chr(ord(ch) - 0x60)
+        out.append(ch)
+    return ''.join(out)
+
+
+CHOSEONG = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
+
+
+def initials(value: str) -> str:
+    """Hangul syllables to their first consonants (미라이 쇼메이 -> ㅁㄹㅇ ㅅㅁㅇ); other characters stay."""
+    return ''.join(CHOSEONG[(ord(ch) - 0xAC00) // 588] if '\uac00' <= ch <= '\ud7a3' else ch
+                   for ch in value or '')
+
+
+_HANGUL = re.compile('[가-힣]')
+
+
+def hints(display: dict) -> list[dict]:
+    """First consonants of the reading and of the translation (or Korean title); all are accepted answers.
+    Only Korean text is hinted: initials of a Latin title would be the title itself."""
+    rows = []
+    reading = display.get('ko_reading')
+    if reading:
+        rows.append(dict(label='독음', text=initials(reading)))
+    translation = display.get('ko_translation') or display.get('title_ko')
+    if translation and normalize_answer(translation) != normalize_answer(reading or ''):
+        rows.append(dict(label='번역' if display.get('ko_translation') else '한국어 제목', text=initials(translation)))
+    return [row for row in rows if _HANGUL.search(display.get('ko_reading') if row['label'] == '독음'
+                                                   else translation)]
+
+
+def _within_one_edit(a: str, b: str) -> bool:
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) > len(b):
+        a, b = b, a
+    i = j = 0
+    edited = False
+    while i < len(a) and j < len(b):
+        if a[i] == b[j]:
+            i += 1
+            j += 1
+            continue
+        if edited:
+            return False
+        edited = True
+        if len(a) == len(b):
+            i += 1
+        j += 1
+    return True
+
+
+def is_correct(typed: str, answers: list[str]) -> bool:
+    """Exact match after normalizing; answers of five or more characters accept one typo."""
+    guess = normalize_answer(typed)
+    if not guess:
+        return False
+    return any(guess == answer or (len(answer) >= FUZZY_MIN_LENGTH and _within_one_edit(guess, answer))
+               for answer in answers)
+
+
+@lru_cache(maxsize=2)
+def _load_answers(path: str, mtime: int) -> dict[int, dict]:
+    data = json.loads(Path(path).read_text(encoding='utf-8'))
+    return {int(key): value for key, value in data['items'].items()}
+
+
+def title_answers() -> dict[int, dict]:
+    try:
+        return _load_answers(str(ANSWERS_FILE), ANSWERS_FILE.stat().st_mtime_ns)
+    except FileNotFoundError:
+        logger.error('Quiz title answers are missing from the application resources')
+        return {}
+
+
+_UNTYPEABLE = re.compile('[぀-ヿ㐀-鿿豈-﫿]')  # hiragana, katakana, kanji
+_BRACKETED = re.compile(r'\s*[(（\[［【〖「『][^)）\]］】〗」』]*[)）\]］】〗」』]\s*')
+
+
+def answer_entry(song: Song, answers: dict[int, dict]) -> dict | None:
+    """Display fields and normalized accepted answers for a song, or None when it cannot be asked."""
+    data = answers.get(song.recording_id) if song.recording_id is not None else None
+    typeable = [v for v in (song.title, song.title_ko, *song.aliases) if v and not _UNTYPEABLE.search(v)]
+    if data is None and not typeable:
+        return None
+    clean = (data or {}).get('clean_title') or song.title
+    translation = (data or {}).get('ko_translation')
+    reading = (data or {}).get('ko_reading')
+    hanja = (data or {}).get('ko_hanja')  # Korean reading of a kanji-only title: 透影 -> 투영
+    raw = [v for v in (song.title, clean, song.title_ko, translation, reading, hanja,
+                       *((data or {}).get('aliases') or []), *song.aliases) if v]
+    # Also accept each form without bracketed subtitles, e.g. "(… Remix)" or "(St. Elmo's fire)".
+    accepted = sorted({normalize_answer(f) for v in raw for f in (v, _BRACKETED.sub(' ', v))} - {''})
+    if not accepted:
+        return None
+    return dict(display=dict(title=song.title, clean_title=clean, title_ko=song.title_ko,
+                             ko_translation=translation, ko_reading=reading, ko_hanja=hanja),
+                answers=accepted)
 
 
 def distractors(answer: Song, candidates: list[Song], rng: random.Random, count: int = 3) -> list[Song]:
@@ -119,36 +326,53 @@ def distractors(answer: Song, candidates: list[Song], rng: random.Random, count:
     return picked
 
 
-def draw(songs: list[Song], *, count: int, listen: int, rng: random.Random) -> list[dict]:
-    """Questions with four shuffled options; one MV per title, singers spread as evenly as possible."""
-    by_title: dict[str, Song] = {}
+def draw(songs: list[Song], *, count: int, listen: int, rng: random.Random,
+         answers: dict[int, dict] | None = None) -> list[dict]:
+    """Questions with accepted chat answers and four options (choice mode); one MV per title, singers
+    spread as evenly as possible."""
+    answers = title_answers() if answers is None else answers
+    by_title: dict[str, tuple[Song, dict]] = {}
     for song in rng.sample(songs, len(songs)):
-        by_title.setdefault(song.key, song)
+        if song.key in by_title:
+            continue
+        entry = answer_entry(song, answers)
+        if entry is not None:
+            by_title[song.key] = (song, entry)
     unique = list(by_title.values())
     if len(unique) < MIN_SONGS:
         raise ValueError('not_enough_songs')
     # Round-robin over singers so one prolific singer does not fill the round.
-    by_artist: dict[str, list[Song]] = {}
-    for song in unique:
-        by_artist.setdefault(song.artist, []).append(song)
+    by_artist: dict[str, list[tuple[Song, dict]]] = {}
+    for pair in unique:
+        by_artist.setdefault(pair[0].artist, []).append(pair)
     queues = list(by_artist.values())
     rng.shuffle(queues)
-    answers: list[Song] = []
-    while len(answers) < min(count, len(unique)):
+    picked: list[tuple[Song, dict]] = []
+    while len(picked) < min(count, len(unique)):
         for queue in queues:
-            if queue and len(answers) < count:
-                answers.append(queue.pop())
-    rng.shuffle(answers)
+            if queue and len(picked) < count:
+                picked.append(queue.pop())
+    rng.shuffle(picked)
+    entries = {song.key: entry for song, entry in unique}
+    candidates = [song for song, _ in unique]
     questions = []
-    for answer in answers:
-        options = [answer, *distractors(answer, unique, rng)]
+    for song, entry in picked:
+        options = [song, *distractors(song, candidates, rng)]
         rng.shuffle(options)
         questions.append(dict(
-            video_id=answer.video_id,
-            clip_start=clip_start(answer, listen, rng),
-            listen_seconds=min(listen, answer.duration),
-            correct=options.index(answer),
-            options=[dict(title=o.title, title_ko=o.title_ko, artist=o.artist) for o in options],
-            song=dict(title=answer.title, title_ko=answer.title_ko, artist=answer.artist, video_id=answer.video_id),
+            video_id=song.video_id,
+            clip_start=clip_start(song, listen, rng),
+            listen_seconds=min(listen, song.duration),
+            answers=entry['answers'],
+            # Chat-mode hint near the end: first consonants of the reading and translation.
+            hint=hints(entry['display']),
+            # Chat-mode partial points: any name or alias of a singer, and the MV's publish year.
+            artist_answers=sorted({normalize_answer(n) for n in song.artist_names or song.artist.split(' · ')} - {''}),
+            year=song.year,
+            correct=options.index(song),
+            options=[dict(title=entries[o.key]['display']['clean_title'], title_ko=o.title_ko, artist=o.artist)
+                     for o in options],
+            song=dict(**entry['display'], artist=song.artist, year=song.year, video_id=song.video_id,
+                      original_artist=song.original_artist),
         ))
     return questions
