@@ -1,0 +1,845 @@
+[
+ {
+  "recording_id": 7535,
+  "title": "過去を喰らう",
+  "clean_title": "過去を喰らう",
+  "ko_translation": "과거를 먹어치우다",
+  "ko_reading": "카코오 쿠라우",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8057,
+  "title": "邂逅",
+  "clean_title": "邂逅",
+  "ko_translation": "해후",
+  "ko_reading": "카이코",
+  "aliases": [
+   "카이코우"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 8175,
+  "title": "鏡よ鏡",
+  "clean_title": "鏡よ鏡",
+  "ko_translation": "거울아 거울아",
+  "ko_reading": "카가미요 카가미",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8125,
+  "title": "雛鳥",
+  "clean_title": "雛鳥",
+  "ko_translation": "새끼 새",
+  "ko_reading": "히나도리",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8172,
+  "title": "飛翔するmeme",
+  "clean_title": "飛翔するmeme",
+  "ko_translation": "비상하는 밈",
+  "ko_reading": "히쇼스루 밈",
+  "aliases": [
+   "히쇼우스루 밈"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 10229,
+  "title": "Drop Note",
+  "clean_title": "Drop Note",
+  "ko_translation": "음표를 떨구다",
+  "ko_reading": "드롭 노트",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10199,
+  "title": "Happy, Likey",
+  "clean_title": "Happy, Likey",
+  "ko_translation": null,
+  "ko_reading": "해피 라이키",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10192,
+  "title": "New World!!",
+  "clean_title": "New World!!",
+  "ko_translation": "새로운 세계!!",
+  "ko_reading": "뉴 월드",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10201,
+  "title": "TowaLove",
+  "clean_title": "TowaLove",
+  "ko_translation": null,
+  "ko_reading": "토와 러브",
+  "aliases": [
+   "영원한 사랑"
+  ],
+  "note": "Towa(영원)+Love 조어로 보임"
+ },
+ {
+  "recording_id": 10216,
+  "title": "emotion",
+  "clean_title": "emotion",
+  "ko_translation": "감정",
+  "ko_reading": "이모션",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10215,
+  "title": "love letter",
+  "clean_title": "love letter",
+  "ko_translation": "연애편지",
+  "ko_reading": "러브 레터",
+  "aliases": [
+   "러브레터"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 10197,
+  "title": "to you.",
+  "clean_title": "to you.",
+  "ko_translation": "너에게",
+  "ko_reading": "투 유",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9691,
+  "title": "【オリジナル曲】Happy Lucky Strawberry / 苺咲べりぃ【Vtuber】",
+  "clean_title": "Happy Lucky Strawberry",
+  "ko_translation": "해피 럭키 딸기",
+  "ko_reading": "해피 럭키 스트로베리",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9690,
+  "title": "【オリジナル曲】Start Roll / 苺咲べりぃ【Vtuber】",
+  "clean_title": "Start Roll",
+  "ko_translation": null,
+  "ko_reading": "스타트 롤",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10213,
+  "title": "いつも通りのI love you",
+  "clean_title": "いつも通りのI love you",
+  "ko_translation": "평소와 같은 I love you",
+  "ko_reading": "이츠모 도오리노 아이 러브 유",
+  "aliases": [
+   "이츠모도리노 아이 러브 유"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 10200,
+  "title": "全肯定ハピハピキュートSTORY！",
+  "clean_title": "全肯定ハピハピキュートSTORY！",
+  "ko_translation": "전긍정 해피해피 큐트 스토리!",
+  "ko_reading": "젠코테이 하피하피 큐토 스토리",
+  "aliases": [
+   "젠코우테이 하피하피 큐토 스토리"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 10235,
+  "title": "季節の歩幅",
+  "clean_title": "季節の歩幅",
+  "ko_translation": "계절의 보폭",
+  "ko_reading": "키세츠노 호하바",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10211,
+  "title": "幻日",
+  "clean_title": "幻日",
+  "ko_translation": "환일",
+  "ko_reading": "겐지츠",
+  "aliases": [
+   "겐지쓰"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9689,
+  "title": "桜色√END / 苺咲べりぃ - Official Music Video",
+  "clean_title": "桜色√END",
+  "ko_translation": "벚꽃색 루트 END",
+  "ko_reading": "사쿠라이로 루토 엔도",
+  "aliases": [
+   "사쿠라이로 루트 엔드"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 10212,
+  "title": "虹の向こう側",
+  "clean_title": "虹の向こう側",
+  "ko_translation": "무지개 너머",
+  "ko_reading": "니지노 무코가와",
+  "aliases": [
+   "니지노 무코우가와"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9171,
+  "title": "Distant Letter",
+  "clean_title": "Distant Letter",
+  "ko_translation": "먼 곳의 편지",
+  "ko_reading": "디스턴트 레터",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9355,
+  "title": "Lie",
+  "clean_title": "Lie",
+  "ko_translation": "거짓말",
+  "ko_reading": "라이",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9172,
+  "title": "catch-22",
+  "clean_title": "catch-22",
+  "ko_translation": null,
+  "ko_reading": "캐치 투웨니투",
+  "aliases": [
+   "캐치22",
+   "캐치 22"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9359,
+  "title": "gift",
+  "clean_title": "gift",
+  "ko_translation": "선물",
+  "ko_reading": "기프트",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9358,
+  "title": "シルク",
+  "clean_title": "シルク",
+  "ko_translation": "실크",
+  "ko_reading": "시루쿠",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9362,
+  "title": "ハッピーエンドで眠らせて",
+  "clean_title": "ハッピーエンドで眠らせて",
+  "ko_translation": "해피엔드로 잠재워줘",
+  "ko_reading": "핫피엔도데 네무라세테",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9360,
+  "title": "眠り姫",
+  "clean_title": "眠り姫",
+  "ko_translation": "잠자는 공주",
+  "ko_reading": "네무리히메",
+  "aliases": [
+   "잠자는 숲속의 공주"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 7867,
+  "title": "極彩的ミラージュ",
+  "clean_title": "極彩的ミラージュ",
+  "ko_translation": "극채색 미라주",
+  "ko_reading": "교쿠사이테키 미라주",
+  "aliases": [
+   "극채색 신기루",
+   "고쿠사이테키 미라주"
+  ],
+  "note": "極彩 읽기는 고쿠사이/교쿠사이 중 일반적인 것 선택"
+ },
+ {
+  "recording_id": 8857,
+  "title": "Everlasting Soul",
+  "clean_title": "Everlasting Soul",
+  "ko_translation": "영원한 영혼",
+  "ko_reading": "에버래스팅 소울",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8844,
+  "title": "Fins",
+  "clean_title": "Fins",
+  "ko_translation": "지느러미",
+  "ko_reading": "핀즈",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8858,
+  "title": "Holidays!",
+  "clean_title": "Holidays!",
+  "ko_translation": "휴일!",
+  "ko_reading": "홀리데이즈",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8861,
+  "title": "My song",
+  "clean_title": "My song",
+  "ko_translation": "나의 노래",
+  "ko_reading": "마이 송",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8846,
+  "title": "Now on step",
+  "clean_title": "Now on step",
+  "ko_translation": "지금 한 걸음",
+  "ko_reading": "나우 온 스텝",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9012,
+  "title": "Our step",
+  "clean_title": "Our step",
+  "ko_translation": "우리의 걸음",
+  "ko_reading": "아워 스텝",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8860,
+  "title": "RAINBOW",
+  "clean_title": "RAINBOW",
+  "ko_translation": "무지개",
+  "ko_reading": "레인보우",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9010,
+  "title": "Revival",
+  "clean_title": "Revival",
+  "ko_translation": "부활",
+  "ko_reading": "리바이벌",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9011,
+  "title": "WataAme Pop",
+  "clean_title": "WataAme Pop",
+  "ko_translation": null,
+  "ko_reading": "와타아메 팝",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8848,
+  "title": "WataMeister",
+  "clean_title": "WataMeister",
+  "ko_translation": null,
+  "ko_reading": "와타마이스터",
+  "aliases": [
+   "와타 마이스터"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 8847,
+  "title": "What an amazing swing",
+  "clean_title": "What an amazing swing",
+  "ko_translation": "얼마나 멋진 스윙인가",
+  "ko_reading": "왓 언 어메이징 스윙",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8853,
+  "title": "mayday,mayday",
+  "clean_title": "mayday,mayday",
+  "ko_translation": "메이데이, 메이데이",
+  "ko_reading": "메이데이 메이데이",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8855,
+  "title": "sweet night, sweet time…",
+  "clean_title": "sweet night, sweet time…",
+  "ko_translation": "달콤한 밤, 달콤한 시간…",
+  "ko_reading": "스위트 나이트 스위트 타임",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8852,
+  "title": "おはようのうた",
+  "clean_title": "おはようのうた",
+  "ko_translation": "좋은 아침 노래",
+  "ko_reading": "오하요노 우타",
+  "aliases": [
+   "아침 인사 노래"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 8862,
+  "title": "ししわたクッキング feat. 獅白ぼたん",
+  "clean_title": "ししわたクッキング",
+  "ko_translation": "시시와타 쿠킹",
+  "ko_reading": "시시와타 쿳킹구",
+  "aliases": [
+   "시시와타 쿠킹"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 8864,
+  "title": "はらぺこのうた",
+  "clean_title": "はらぺこのうた",
+  "ko_translation": "배고픈 노래",
+  "ko_reading": "하라페코노 우타",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9002,
+  "title": "ぼくらのなぞなぞ",
+  "clean_title": "ぼくらのなぞなぞ",
+  "ko_translation": "우리의 수수께끼",
+  "ko_reading": "보쿠라노 나조나조",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8865,
+  "title": "わための子守唄",
+  "clean_title": "わための子守唄",
+  "ko_translation": "와타메의 자장가",
+  "ko_reading": "와타메노 코모리우타",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8866,
+  "title": "わためラップ",
+  "clean_title": "わためラップ",
+  "ko_translation": "와타메 랩",
+  "ko_reading": "와타메 랏푸",
+  "aliases": [
+   "와타메 랩"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9682,
+  "title": "エトランジュ オーヴァーロード",
+  "clean_title": "エトランジュ オーヴァーロード",
+  "ko_translation": "에트랑제 오버로드",
+  "ko_reading": "에토란주 오바로도",
+  "aliases": [
+   "에트랑주 오버로드"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9683,
+  "title": "エトランジュ オーヴァーロード／角巻わため【original】",
+  "clean_title": "エトランジュ オーヴァーロード",
+  "ko_translation": "에트랑제 오버로드",
+  "ko_reading": "에토란주 오바로도",
+  "aliases": [
+   "에트랑주 오버로드"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 8854,
+  "title": "キミだけのメロディ",
+  "clean_title": "キミだけのメロディ",
+  "ko_translation": "너만의 멜로디",
+  "ko_reading": "키미다케노 메로디",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8856,
+  "title": "ゼロの足跡",
+  "clean_title": "ゼロの足跡",
+  "ko_translation": "제로의 발자취",
+  "ko_reading": "제로노 아시아토",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9004,
+  "title": "ビリ",
+  "clean_title": "ビリ",
+  "ko_translation": "꼴찌",
+  "ko_reading": "비리",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9684,
+  "title": "ホロライブ言えるかな？／角巻わため【オリジナル曲】",
+  "clean_title": "ホロライブ言えるかな？",
+  "ko_translation": "홀로라이브 말할 수 있을까?",
+  "ko_reading": "호로라이브 이에루카나",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9006,
+  "title": "ラムダック",
+  "clean_title": "ラムダック",
+  "ko_translation": "램덕",
+  "ko_reading": "라무닥쿠",
+  "aliases": [
+   "램 덕"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 8996,
+  "title": "リスポーン!!",
+  "clean_title": "リスポーン!!",
+  "ko_translation": "리스폰!!",
+  "ko_reading": "리스폰",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8849,
+  "title": "君色ハナミズキ",
+  "clean_title": "君色ハナミズキ",
+  "ko_translation": "너의 빛깔 산딸나무",
+  "ko_reading": "키미이로 하나미즈키",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8850,
+  "title": "夢見る羊",
+  "clean_title": "夢見る羊",
+  "ko_translation": "꿈꾸는 양",
+  "ko_reading": "유메미루 히츠지",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8859,
+  "title": "御伽の詩と永久なるミライ",
+  "clean_title": "御伽の詩と永久なるミライ",
+  "ko_translation": "동화의 시와 영원한 미래",
+  "ko_reading": "오토기노 우타토 토와나루 미라이",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8870,
+  "title": "愛昧ショコラーテ",
+  "clean_title": "愛昧ショコラーテ",
+  "ko_translation": "애매 쇼콜라테",
+  "ko_reading": "아이마이 쇼코라테",
+  "aliases": [
+   "애매 초콜릿"
+  ],
+  "note": "愛昧는 愛+曖昧 조어로 보임"
+ },
+ {
+  "recording_id": 8869,
+  "title": "曇天羊",
+  "clean_title": "曇天羊",
+  "ko_translation": "흐린 하늘의 양",
+  "ko_reading": "돈텐히츠지",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8998,
+  "title": "灰色の証明",
+  "clean_title": "灰色の証明",
+  "ko_translation": "잿빛의 증명",
+  "ko_reading": "하이이로노 쇼메이",
+  "aliases": [
+   "하이이로노 쇼우메이"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 10581,
+  "title": "Fall in Sunset",
+  "clean_title": "Fall in Sunset",
+  "ko_translation": "석양에 빠지다",
+  "ko_reading": "폴 인 선셋",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10577,
+  "title": "Horizon",
+  "clean_title": "Horizon",
+  "ko_translation": "수평선",
+  "ko_reading": "호라이즌",
+  "aliases": [
+   "지평선"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 10583,
+  "title": "スターチス",
+  "clean_title": "スターチス",
+  "ko_translation": "스타티스",
+  "ko_reading": "스타치스",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10579,
+  "title": "マジックアワー・ノーオーディエンス",
+  "clean_title": "マジックアワー・ノーオーディエンス",
+  "ko_translation": "매직아워 노 오디언스",
+  "ko_reading": "마지쿠아와 노 오디엔스",
+  "aliases": [
+   "매직아워 관객 없음"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9652,
+  "title": "Empty Vessel",
+  "clean_title": "Empty Vessel",
+  "ko_translation": "빈 그릇",
+  "ko_reading": "엠프티 베슬",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9653,
+  "title": "カーテン・コール",
+  "clean_title": "カーテン・コール",
+  "ko_translation": "커튼콜",
+  "ko_reading": "카텐 코루",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9649,
+  "title": "双つの余光",
+  "clean_title": "双つの余光",
+  "ko_translation": "두 개의 여광",
+  "ko_reading": "후타츠노 요코",
+  "aliases": [
+   "후타쓰노 요코"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9650,
+  "title": "夢渡りと告灰",
+  "clean_title": "夢渡りと告灰",
+  "ko_translation": "꿈건넘과 고회",
+  "ko_reading": "유메와타리토 코쿠하이",
+  "aliases": [],
+  "note": "告灰 읽는 법 불확실"
+ },
+ {
+  "recording_id": 9651,
+  "title": "海月の骨",
+  "clean_title": "海月の骨",
+  "ko_translation": "해파리의 뼈",
+  "ko_reading": "쿠라게노 호네",
+  "aliases": [
+   "해월의 뼈"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9654,
+  "title": "湖畔のサンクチュアリ",
+  "clean_title": "湖畔のサンクチュアリ",
+  "ko_translation": "호숫가의 생크추어리",
+  "ko_reading": "코한노 상쿠추아리",
+  "aliases": [
+   "호숫가의 성역"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9655,
+  "title": "苧環",
+  "clean_title": "苧環",
+  "ko_translation": "매발톱꽃",
+  "ko_reading": "오다마키",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9338,
+  "title": "Glory sun",
+  "clean_title": "Glory sun",
+  "ko_translation": "영광의 태양",
+  "ko_reading": "글로리 선",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9341,
+  "title": "アヲイチズ",
+  "clean_title": "アヲイチズ",
+  "ko_translation": "푸른 지도",
+  "ko_reading": "아오이치즈",
+  "aliases": [],
+  "note": "青い地図(푸른 지도)로 추정, 일편단심(一途) 중의 가능성"
+ },
+ {
+  "recording_id": 9797,
+  "title": "オリエンス",
+  "clean_title": "オリエンス",
+  "ko_translation": "오리엔스",
+  "ko_reading": "오리엔스",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9339,
+  "title": "クラルテ",
+  "clean_title": "クラルテ",
+  "ko_translation": "클라르테",
+  "ko_reading": "쿠라루테",
+  "aliases": [
+   "광명"
+  ],
+  "note": "프랑스어 clarté(밝음)"
+ },
+ {
+  "recording_id": 9340,
+  "title": "スターライト旅行記",
+  "clean_title": "スターライト旅行記",
+  "ko_translation": "스타라이트 여행기",
+  "ko_reading": "스타라이토 료코키",
+  "aliases": [
+   "스타라이트 료코우키"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9337,
+  "title": "夜が明けないのなら",
+  "clean_title": "夜が明けないのなら",
+  "ko_translation": "밤이 밝지 않는다면",
+  "ko_reading": "요루가 아케나이노나라",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9018,
+  "title": "HYPE SEEKER",
+  "clean_title": "HYPE SEEKER",
+  "ko_translation": "열광을 쫓는 자",
+  "ko_reading": "하이프 시커",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9016,
+  "title": "Princess Viral",
+  "clean_title": "Princess Viral",
+  "ko_translation": "바이럴 공주",
+  "ko_reading": "프린세스 바이럴",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9020,
+  "title": "ののの音々ネ！",
+  "clean_title": "ののの音々ネ！",
+  "ko_translation": null,
+  "ko_reading": "노노노 네네네",
+  "aliases": [],
+  "note": "말장난 제목으로 읽는 법 불확실"
+ },
+ {
+  "recording_id": 9021,
+  "title": "アルテマ",
+  "clean_title": "アルテマ",
+  "ko_translation": "알테마",
+  "ko_reading": "아루테마",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9019,
+  "title": "ロクデナシテンシ",
+  "clean_title": "ロクデナシテンシ",
+  "ko_translation": "쓸모없는 천사",
+  "ko_reading": "로쿠데나시 텐시",
+  "aliases": [
+   "불량 천사"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 10088,
+  "title": "ルミナス",
+  "clean_title": "ルミナス",
+  "ko_translation": "루미너스",
+  "ko_reading": "루미나스",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9378,
+  "title": "Don't Make It Harder",
+  "clean_title": "Don't Make It Harder",
+  "ko_translation": "더 어렵게 만들지 마",
+  "ko_reading": "돈트 메이크 잇 하더",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9380,
+  "title": "Right or Not",
+  "clean_title": "Right or Not",
+  "ko_translation": "옳은가 아닌가",
+  "ko_reading": "라이트 오어 낫",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9384,
+  "title": "風まかせ",
+  "clean_title": "風まかせ",
+  "ko_translation": "바람 가는 대로",
+  "ko_reading": "카제마카세",
+  "aliases": [],
+  "note": null
+ }
+]

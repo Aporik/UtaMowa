@@ -20,6 +20,7 @@
 - 입력: `data/quiz/title-answers/batches/batch-01~09.json` — 출제 대상 MV 오리지널 855곡(`recording_id`, `video_id`, 원제, 아티스트). 2026-12-01 운영 DB에서 `quiz_room_pool.load`로 뽑았다. 한국어 제목은 0곡, 라틴 문자 아닌 제목 552곡.
 - 작성 지침: `data/quiz/title-answers/brief.md` (`clean_title`·`ko_translation`·`ko_reading`·`aliases`·`note`).
 - 출력: `data/quiz/title-answers/out/batch-NN.json` (입력과 같은 순서·개수). 2026-12-01 Sonnet 하위 에이전트 3개가 01~03, 04~06, 07~09를 작성 중이었다. **없는 묶음 파일만** 지침대로 새로 만들면 된다(Claude Code에서 "data/quiz/title-answers/brief.md 지침대로 batches/batch-NN.json을 out/에 작성해줘").
+- 2026-12-01 출력 9개 작성 완료(855곡, `recording_id` 중복 없음). 자동 확인: 입력과 순서·`recording_id`·원제 일치, `clean_title`·`ko_reading` 빈 값 0. 번역 없음(`null`) 41곡(뜻이 없는 고유명사·숫자 등), `note` 있는 항목 93곡. 표본 34곡 눈으로 확인했고 전체 검수는 하지 않았다.
 - [ ] T007 출력 9개 확인: 개수·`recording_id` 일치, `ko_reading` 비어 있지 않음, 원제와 `clean_title` 차이 검토, `note` 있는 항목 검토.
 - [ ] T008 합치기: `app/resources/quiz/original_title_answers.json`(키 `recording_id`, 값 `clean_title`·`ko_translation`·`ko_reading`·`aliases`, 출처 `quiz-title-answers-v1`, 검수 전 추정 자료라고 명시). 사이트 `title_ko`에는 넣지 않는다(출처 있는 값만 넣는 곡 마스터 규칙, [song-master-plan](../../docs/plans/song-master-plan.md)). 나중에 검수 후 `recordings.title_ko`·한국어 별칭 반영을 따로 결정한다.
 

@@ -1,0 +1,889 @@
+[
+ {
+  "recording_id": 9567,
+  "title": "Creating world",
+  "clean_title": "Creating world",
+  "ko_translation": "세계 창조",
+  "ko_reading": "크리에이팅 월드",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9556,
+  "title": "ERROR",
+  "clean_title": "ERROR",
+  "ko_translation": "오류",
+  "ko_reading": "에러",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9455,
+  "title": "Eternity Bright",
+  "clean_title": "Eternity Bright",
+  "ko_translation": "영원한 빛",
+  "ko_reading": "이터니티 브라이트",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9560,
+  "title": "Fake.Fake.Fake",
+  "clean_title": "Fake.Fake.Fake",
+  "ko_translation": "가짜 가짜 가짜",
+  "ko_reading": "페이크 페이크 페이크",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9509,
+  "title": "FreeGeo",
+  "clean_title": "FreeGeo",
+  "ko_translation": null,
+  "ko_reading": "프리지오",
+  "aliases": [],
+  "note": "조어로 보여 독음 불확실"
+ },
+ {
+  "recording_id": 9565,
+  "title": "I can't control myself",
+  "clean_title": "I can't control myself",
+  "ko_translation": "나는 나를 제어할 수 없어",
+  "ko_reading": "아이 캔트 컨트롤 마이셀프",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9462,
+  "title": "Intersection",
+  "clean_title": "Intersection",
+  "ko_translation": "교차점",
+  "ko_reading": "인터섹션",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9563,
+  "title": "Starry Regrets",
+  "clean_title": "Starry Regrets",
+  "ko_translation": "별빛 어린 후회",
+  "ko_reading": "스타리 리그렛츠",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9463,
+  "title": "Take me to Heaven",
+  "clean_title": "Take me to Heaven",
+  "ko_translation": "나를 천국으로 데려가 줘",
+  "ko_reading": "테이크 미 투 헤븐",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9520,
+  "title": "afterglow",
+  "clean_title": "afterglow",
+  "ko_translation": "여운",
+  "ko_reading": "애프터글로우",
+  "aliases": [
+   "애프터글로"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9516,
+  "title": "canopus",
+  "clean_title": "canopus",
+  "ko_translation": null,
+  "ko_reading": "카노푸스",
+  "aliases": [
+   "카노퍼스",
+   "캐노퍼스"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9514,
+  "title": "equal",
+  "clean_title": "equal",
+  "ko_translation": "같음",
+  "ko_reading": "이퀄",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9557,
+  "title": "from A to Z",
+  "clean_title": "from A to Z",
+  "ko_translation": "A부터 Z까지",
+  "ko_reading": "프롬 에이 투 지",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9443,
+  "title": "map in the cup",
+  "clean_title": "map in the cup",
+  "ko_translation": "컵 속의 지도",
+  "ko_reading": "맵 인 더 컵",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9456,
+  "title": "petal dance",
+  "clean_title": "petal dance",
+  "ko_translation": "꽃잎의 춤",
+  "ko_reading": "페탈 댄스",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9518,
+  "title": "petrichor",
+  "clean_title": "petrichor",
+  "ko_translation": "비 온 뒤 흙냄새",
+  "ko_reading": "페트리코어",
+  "aliases": [
+   "페트리커"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9510,
+  "title": "ω猫",
+  "clean_title": "ω猫",
+  "ko_translation": "오메가 고양이",
+  "ko_reading": "오메가네코",
+  "aliases": [
+   "오메가고양이"
+  ],
+  "note": "ω猫 읽는 법 불확실"
+ },
+ {
+  "recording_id": 9444,
+  "title": "いのち(2024 ver.)",
+  "clean_title": "いのち(2024 ver.)",
+  "ko_translation": "생명(2024 ver.)",
+  "ko_reading": "이노치(2024 ver.)",
+  "aliases": [
+   "이노치"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9476,
+  "title": "のんびりと、",
+  "clean_title": "のんびりと、",
+  "ko_translation": "느긋하게",
+  "ko_reading": "논비리토",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9436,
+  "title": "まいすとらてじー！",
+  "clean_title": "まいすとらてじー！",
+  "ko_translation": "마이 스트래티지!",
+  "ko_reading": "마이스토라테지!",
+  "aliases": [
+   "마이 스트래티지"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9507,
+  "title": "エンドロールは終わらない",
+  "clean_title": "エンドロールは終わらない",
+  "ko_translation": "엔드롤은 끝나지 않아",
+  "ko_reading": "엔도로루와 오와라나이",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9488,
+  "title": "オキドキ",
+  "clean_title": "オキドキ",
+  "ko_translation": null,
+  "ko_reading": "오키도키",
+  "aliases": [],
+  "note": "조어로 보여 번역 생략"
+ },
+ {
+  "recording_id": 9502,
+  "title": "カゲロウノ調",
+  "clean_title": "カゲロウノ調",
+  "ko_translation": "아지랑이의 가락",
+  "ko_reading": "카게로노 시라베",
+  "aliases": [],
+  "note": "調 읽기 불확실"
+ },
+ {
+  "recording_id": 9501,
+  "title": "夢屑ケーキ",
+  "clean_title": "夢屑ケーキ",
+  "ko_translation": "꿈 부스러기 케이크",
+  "ko_reading": "유메쿠즈 케이키",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9569,
+  "title": "天界弩級オシゴトロード",
+  "clean_title": "天界弩級オシゴトロード",
+  "ko_translation": "천계 노급 일 로드",
+  "ko_reading": "텐카이도큐 오시고토로도",
+  "aliases": [],
+  "note": "조어로 보여 번역 불확실"
+ },
+ {
+  "recording_id": 9485,
+  "title": "未来カンパネラ",
+  "clean_title": "未来カンパネラ",
+  "ko_translation": "미래 캄파넬라",
+  "ko_reading": "미라이 칸파네라",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9512,
+  "title": "銀河と海路 feat. 小岩井ことり",
+  "clean_title": "銀河と海路",
+  "ko_translation": "은하와 해로",
+  "ko_reading": "깅가토 카이로",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8510,
+  "title": "うわのそら",
+  "clean_title": "うわのそら",
+  "ko_translation": "건성",
+  "ko_reading": "우와노소라",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9741,
+  "title": "ほしつなぎ",
+  "clean_title": "ほしつなぎ",
+  "ko_translation": "별 잇기",
+  "ko_reading": "호시츠나기",
+  "aliases": [
+   "호시쓰나기"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 8517,
+  "title": "ろうそく",
+  "clean_title": "ろうそく",
+  "ko_translation": "양초",
+  "ko_reading": "로소쿠",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8514,
+  "title": "君と旅風",
+  "clean_title": "君と旅風",
+  "ko_translation": "너와 여행 바람",
+  "ko_reading": "키미토 타비카제",
+  "aliases": [],
+  "note": "旅風 읽기 불확실"
+ },
+ {
+  "recording_id": 7405,
+  "title": "君の望み、君の願い",
+  "clean_title": "君の望み、君の願い",
+  "ko_translation": "너의 바람, 너의 소원",
+  "ko_reading": "키미노 노조미 키미노 네가이",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9743,
+  "title": "夜空を舞う",
+  "clean_title": "夜空を舞う",
+  "ko_translation": "밤하늘을 날다",
+  "ko_reading": "요조라오 마우",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7537,
+  "title": "少年漫画",
+  "clean_title": "少年漫画",
+  "ko_translation": "소년 만화",
+  "ko_reading": "쇼넨 만가",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7569,
+  "title": "常しなえ",
+  "clean_title": "常しなえ",
+  "ko_translation": "영원히",
+  "ko_reading": "도코시나에",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8509,
+  "title": "生活に落ちる",
+  "clean_title": "生活に落ちる",
+  "ko_translation": "생활에 빠지다",
+  "ko_reading": "세이카츠니 오치루",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8507,
+  "title": "眼裏の懐疑",
+  "clean_title": "眼裏の懐疑",
+  "ko_translation": "눈꺼풀 속의 회의",
+  "ko_reading": "마나우라노 카이기",
+  "aliases": [],
+  "note": "眼裏 읽기 불확실"
+ },
+ {
+  "recording_id": 7547,
+  "title": "空より",
+  "clean_title": "空より",
+  "ko_translation": "하늘에서",
+  "ko_reading": "소라요리",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7556,
+  "title": "空中散歩",
+  "clean_title": "空中散歩",
+  "ko_translation": "공중 산책",
+  "ko_reading": "쿠추 산포",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8512,
+  "title": "空想少女",
+  "clean_title": "空想少女",
+  "ko_translation": "공상 소녀",
+  "ko_reading": "쿠소 쇼조",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8218,
+  "title": "窓を開けて",
+  "clean_title": "窓を開けて",
+  "ko_translation": "창문을 열고",
+  "ko_reading": "마도오 아케테",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8508,
+  "title": "馥郁の街",
+  "clean_title": "馥郁の街",
+  "ko_translation": "향기로운 거리",
+  "ko_reading": "후쿠이쿠노 마치",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7907,
+  "title": "Reflect",
+  "clean_title": "Reflect",
+  "ko_translation": "반영",
+  "ko_reading": "리플렉트",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9715,
+  "title": "春霞",
+  "clean_title": "春霞",
+  "ko_translation": "봄안개",
+  "ko_reading": "하루가스미",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7905,
+  "title": "神様はいつでも",
+  "clean_title": "神様はいつでも",
+  "ko_translation": "신은 언제나",
+  "ko_reading": "카미사마와 이츠데모",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7908,
+  "title": "藍色の水槽",
+  "clean_title": "藍色の水槽",
+  "ko_translation": "남색 수조",
+  "ko_reading": "아이이로노 스이소",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7906,
+  "title": "馬鹿は死なないと治らない",
+  "clean_title": "馬鹿は死なないと治らない",
+  "ko_translation": "바보는 죽어야 낫는다",
+  "ko_reading": "바카와 시나나이토 나오라나이",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7165,
+  "title": "at dawn",
+  "clean_title": "at dawn",
+  "ko_translation": "새벽에",
+  "ko_reading": "앳 던",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7170,
+  "title": "てんぺんちー",
+  "clean_title": "てんぺんちー",
+  "ko_translation": "천변지이",
+  "ko_reading": "템펜치",
+  "aliases": [],
+  "note": "읽기·의미 불확실"
+ },
+ {
+  "recording_id": 7175,
+  "title": "スペクトロライト",
+  "clean_title": "スペクトロライト",
+  "ko_translation": "스펙트로라이트",
+  "ko_reading": "스펙토로라이토",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7172,
+  "title": "デマデーモン",
+  "clean_title": "デマデーモン",
+  "ko_translation": "유언비어 악마",
+  "ko_reading": "데마데몬",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7174,
+  "title": "ハレバレ",
+  "clean_title": "ハレバレ",
+  "ko_translation": "화창",
+  "ko_reading": "하레바레",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7173,
+  "title": "ベビ・デビ",
+  "clean_title": "ベビ・デビ",
+  "ko_translation": "베이비 데빌",
+  "ko_reading": "베비 데비",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7166,
+  "title": "夢追い人",
+  "clean_title": "夢追い人",
+  "ko_translation": "꿈을 좇는 사람",
+  "ko_reading": "유메오이비토",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7169,
+  "title": "少しの自信があったら、",
+  "clean_title": "少しの自信があったら、",
+  "ko_translation": "조금의 자신이 있다면,",
+  "ko_reading": "스코시노 지신가 앗타라",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7168,
+  "title": "脱色",
+  "clean_title": "脱色",
+  "ko_translation": "탈색",
+  "ko_reading": "닷쇼쿠",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7167,
+  "title": "自分ごっこ",
+  "clean_title": "自分ごっこ",
+  "ko_translation": "나 놀이",
+  "ko_reading": "지분곳코",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7878,
+  "title": "Noiseless",
+  "clean_title": "Noiseless",
+  "ko_translation": "소음 없는",
+  "ko_reading": "노이즈리스",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7879,
+  "title": "潤色の祈り",
+  "clean_title": "潤色の祈り",
+  "ko_translation": "윤색의 기도",
+  "ko_reading": "준쇼쿠노 이노리",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9716,
+  "title": "Lost Ego",
+  "clean_title": "Lost Ego",
+  "ko_translation": "잃어버린 자아",
+  "ko_reading": "로스트 에고",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7925,
+  "title": "SIGNAL",
+  "clean_title": "SIGNAL",
+  "ko_translation": "신호",
+  "ko_reading": "시그널",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7927,
+  "title": "ティニタス",
+  "clean_title": "ティニタス",
+  "ko_translation": "이명",
+  "ko_reading": "티니타스",
+  "aliases": [
+   "티니투스"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 7926,
+  "title": "残声",
+  "clean_title": "残声",
+  "ko_translation": "잔성",
+  "ko_reading": "잔세이",
+  "aliases": [],
+  "note": "남은 목소리라는 뜻으로 추정"
+ },
+ {
+  "recording_id": 9694,
+  "title": "【 Official MV 】咲き跡 / Figaro",
+  "clean_title": "咲き跡",
+  "ko_translation": "꽃 핀 자국",
+  "ko_reading": "사키아토",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9663,
+  "title": "【オリジナル曲】トワイライト - Figaro【Vtuber】",
+  "clean_title": "トワイライト",
+  "ko_translation": "트와일라이트",
+  "ko_reading": "토와이라이토",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9710,
+  "title": "彗星の夜明け",
+  "clean_title": "彗星の夜明け",
+  "ko_translation": "혜성의 새벽",
+  "ko_reading": "스이세이노 요아케",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8793,
+  "title": "20",
+  "clean_title": "20",
+  "ko_translation": null,
+  "ko_reading": "20",
+  "aliases": [
+   "이십",
+   "스무 살",
+   "니쥬"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 8745,
+  "title": "Deep Sleep Sheep",
+  "clean_title": "Deep Sleep Sheep",
+  "ko_translation": "깊은 잠 양",
+  "ko_reading": "딥 슬립 십",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8774,
+  "title": "Greyword",
+  "clean_title": "Greyword",
+  "ko_translation": null,
+  "ko_reading": "그레이워드",
+  "aliases": [],
+  "note": "조어로 보임"
+ },
+ {
+  "recording_id": 8752,
+  "title": "HONEY BEES",
+  "clean_title": "HONEY BEES",
+  "ko_translation": "꿀벌들",
+  "ko_reading": "허니 비즈",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7221,
+  "title": "Lonely Girl",
+  "clean_title": "Lonely Girl",
+  "ko_translation": "외로운 소녀",
+  "ko_reading": "론리 걸",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8794,
+  "title": "Rainy proof",
+  "clean_title": "Rainy proof",
+  "ko_translation": "비에도 끄떡없는",
+  "ko_reading": "레이니 프루프",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8787,
+  "title": "Twilight Line",
+  "clean_title": "Twilight Line",
+  "ko_translation": "황혼의 선",
+  "ko_reading": "트와일라이트 라인",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8782,
+  "title": "Weekend milk",
+  "clean_title": "Weekend milk",
+  "ko_translation": "주말 우유",
+  "ko_reading": "위켄드 밀크",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8783,
+  "title": "ばいばい、テディベア",
+  "clean_title": "ばいばい、テディベア",
+  "ko_translation": "안녕, 테디 베어",
+  "ko_reading": "바이바이 테디베아",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8746,
+  "title": "まなざし",
+  "clean_title": "まなざし",
+  "ko_translation": "눈길",
+  "ko_reading": "마나자시",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8784,
+  "title": "バスタイムプラネタリウム",
+  "clean_title": "バスタイムプラネタリウム",
+  "ko_translation": "배스타임 플라네타륨",
+  "ko_reading": "바스타이무 푸라네타리우무",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8747,
+  "title": "ビー玉",
+  "clean_title": "ビー玉",
+  "ko_translation": "구슬",
+  "ko_reading": "비다마",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8730,
+  "title": "万有引力",
+  "clean_title": "万有引力",
+  "ko_translation": "만유인력",
+  "ko_reading": "방유인료쿠",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8734,
+  "title": "万華鏡",
+  "clean_title": "万華鏡",
+  "ko_translation": "만화경",
+  "ko_reading": "만게쿄",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8795,
+  "title": "光の向こうへ",
+  "clean_title": "光の向こうへ",
+  "ko_translation": "빛의 저편으로",
+  "ko_reading": "히카리노 무코에",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8790,
+  "title": "八月の蛍",
+  "clean_title": "八月の蛍",
+  "ko_translation": "8월의 반딧불이",
+  "ko_reading": "하치가츠노 호타루",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8786,
+  "title": "夏灯篭",
+  "clean_title": "夏灯篭",
+  "ko_translation": "여름 등롱",
+  "ko_reading": "나츠토로",
+  "aliases": [],
+  "note": "夏灯篭 읽기 불확실"
+ },
+ {
+  "recording_id": 8792,
+  "title": "涙することは疎か、息も出来ない。",
+  "clean_title": "涙することは疎か、息も出来ない。",
+  "ko_translation": "눈물은 고사하고 숨도 쉴 수 없어",
+  "ko_reading": "나미다 스루 코토와 오로카 이키모 데키나이",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 8778,
+  "title": "Admit",
+  "clean_title": "Admit",
+  "ko_translation": "인정하다",
+  "ko_reading": "애드밋",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9642,
+  "title": "808",
+  "clean_title": "808",
+  "ko_translation": null,
+  "ko_reading": "808",
+  "aliases": [
+   "팔공팔"
+  ],
+  "note": null
+ },
+ {
+  "recording_id": 9641,
+  "title": "DIM LIGHT",
+  "clean_title": "DIM LIGHT",
+  "ko_translation": "희미한 빛",
+  "ko_reading": "딤 라이트",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9645,
+  "title": "NO LEASH",
+  "clean_title": "NO LEASH",
+  "ko_translation": "목줄 없이",
+  "ko_reading": "노 리시",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9644,
+  "title": "SLOW FLAME",
+  "clean_title": "SLOW FLAME",
+  "ko_translation": "느린 불꽃",
+  "ko_reading": "슬로 플레임",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 10570,
+  "title": "WELCOME TO THE WILD PACK",
+  "clean_title": "WELCOME TO THE WILD PACK",
+  "ko_translation": "와일드 팩에 온 걸 환영해",
+  "ko_reading": "웰컴 투 더 와일드 팩",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 9643,
+  "title": "WILD SIDE",
+  "clean_title": "WILD SIDE",
+  "ko_translation": "야성의 면",
+  "ko_reading": "와일드 사이드",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7898,
+  "title": "Bad girl",
+  "clean_title": "Bad girl",
+  "ko_translation": "나쁜 소녀",
+  "ko_reading": "배드 걸",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7895,
+  "title": "I'm Diamond",
+  "clean_title": "I'm Diamond",
+  "ko_translation": "나는 다이아몬드",
+  "ko_reading": "아임 다이아몬드",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7893,
+  "title": "OUTSIDER",
+  "clean_title": "OUTSIDER",
+  "ko_translation": "아웃사이더",
+  "ko_reading": "아웃사이더",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7894,
+  "title": "RED LINE",
+  "clean_title": "RED LINE",
+  "ko_translation": "빨간 선",
+  "ko_reading": "레드 라인",
+  "aliases": [],
+  "note": null
+ },
+ {
+  "recording_id": 7896,
+  "title": "Silent Siren",
+  "clean_title": "Silent Siren",
+  "ko_translation": "고요한 사이렌",
+  "ko_reading": "사일런트 사이렌",
+  "aliases": [],
+  "note": null
+ }
+]
