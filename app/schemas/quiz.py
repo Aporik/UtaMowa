@@ -76,22 +76,26 @@ class SingerQuizSong(BaseModel):
 
 
 class SingerQuestion(BaseModel):
-    performance_id: int
-    archive_id: int
+    source: Literal['utawaku', 'cover'] = 'utawaku'
+    performance_id: int | None = Field(default=None, description='우타와꾸 문제의 세트리스트 행')
+    archive_id: int | None = Field(default=None, description='우타와꾸 문제의 방송')
+    cover_id: int | None = Field(default=None, description='커버 문제의 커버 영상')
+    video_title: str | None = Field(default=None, description='커버 영상 제목. 가창자 이름이 들어 있어 답한 뒤에만 표시')
     video_id: str
     start_seconds: int
     end_seconds: int | None = None
     clip_start_seconds: int | None = Field(default=None, ge=0, description='첫 듣기 시작 시각(영상 기준 초)')
     playback_end_seconds: int | None = Field(default=None, ge=0, description='답변 전 듣기 종료 상한(영상 기준 초)')
     listen_seconds: int | None = Field(default=None, ge=1, description='답변 전 들려주는 길이(난이도별 120·60·30초, 곡이 짧으면 그만큼)')
-    broadcast_at: datetime | None = None
-    song: SingerQuizSong
+    broadcast_at: datetime | None = Field(default=None, description='우타와꾸 방송 시각 또는 커버 영상 공개 시각')
+    song: SingerQuizSong | None = Field(default=None, description='곡 목록과 연결되지 않은 커버는 null')
     choices: list[QuizArtist] = Field(min_length=2, max_length=4)
     answer_id: int
 
 
 class SingerRound(BaseModel):
     difficulty: Literal['easy', 'normal', 'hard']
+    source: Literal['utawaku', 'cover'] = 'utawaku'
     questions: list[SingerQuestion]
 
 

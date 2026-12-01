@@ -165,4 +165,50 @@ def test_round_route_returns_questions(monkeypatch):
     assert response.json()['questions'][0]['start_seconds'] == 60
     assert response.json()['questions'][0]['clip_start_seconds'] == 120
     assert response.json()['questions'][0]['playback_end_seconds'] == 160
-    assert seen == dict(difficulty='hard', count=10, agencies=['X', 'Y'])
+    assert seen == dict(difficulty='hard', count=10, agencies=['X', 'Y'], source='utawaku')
+
+
+def test_cover_route_passes_source_and_allows_unmatched_songs(monkeypatch):
+    artist = dict(id=1, name='A', name_ko=None, avatar_url=None, agency=None)
+    question = dict(source='cover', cover_id=9, video_id='abcdefghijk', video_title='Song / A cover', start_seconds=0,
+                    end_seconds=200, clip_start_seconds=15, playback_end_seconds=195, listen_seconds=30,
+                    song=None, choices=[artist, {**artist, 'id': 2}], answer_id=1)
+    seen = {}
+
+    def fake(session, **kwargs):
+        seen.update(kwargs)
+        return dict(difficulty=kwargs['difficulty'], source=kwargs['source'], questions=[question])
+
+    api = client(monkeypatch, singer_round=fake)
+    response = api.get('/api/quiz/singer/round', params=dict(source='cover'))
+    body = response.json()
+    assert response.status_code == 200 and body['source'] == 'cover' and seen['source'] == 'cover'
+    assert body['questions'][0]['song'] is None and body['questions'][0]['performance_id'] is None
+    assert api.get('/api/quiz/singer/round', params=dict(source='live')).status_code == 422
+
+
+def test_cover_clip_skips_intro_and_outro():
+    rng = random.Random(1)
+    positions = []
+    starts = [quiz.cover_clip(240, 30, rng, positions) for _ in range(3)]
+    assert {end for _, end in starts} == {235}
+    assert sorted(start for start, _ in starts) == [15, 15 + int(190 * 0.5), 15 + int(190 * 0.9)]
+    # Short video: the intro skip shrinks so the full listening time still fits.
+    assert quiz.cover_clip(100, 120, random.Random(1), []) == (0, 95)
+    assert quiz.cover_clip(140, 120, random.Random(1), []) == (15, 135)
+
+
+def test_cover_round_uses_cover_pool(monkeypatch):
+    artists = [dict(id=i, name=str(i), name_ko=None, avatar_url=None, agency=None) for i in range(1, 6)]
+    covers = {i: [dict(cover_id=i * 10, video_id='abcdefghijk', title=f'Song / {i}', published_at=None,
+                       duration=200, song_id=7 if i < 3 else None)] for i in range(1, 6)}
+    monkeypatch.setattr(quiz, 'cover_singer_pool', lambda _: artists)
+    monkeypatch.setattr(quiz, 'cover_data', lambda _: covers)
+    monkeypatch.setattr(quiz.repository, 'songs', lambda *_: {7: dict(id=7, title='Song', title_ko=None, original_artist=None)})
+    result = quiz.singer_round(None, difficulty='hard', count=5, source='cover', rng=random.Random(3))
+    assert result['source'] == 'cover' and len(result['questions']) == 5
+    for question in result['questions']:
+        assert question['source'] == 'cover' and question['listen_seconds'] == 30
+        assert (question['song'] is not None) == (question['answer_id'] < 3)
+        if question['answer_id'] < 3:  # hard: the other singer of the same song is a choice
+            assert {c['id'] for c in question['choices']} >= {1, 2}

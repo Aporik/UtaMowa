@@ -15,12 +15,16 @@ from threading import Lock
 import time
 
 from app.repositories import quiz as repository
+from app.repositories import utawaku_recommend as recommend_repository
+from app.services.cover_song_match import build_title_index, match_title
 from app.schemas.quiz import AXES
 from app.services import utawaku_recommend
 
 TTL_SECONDS = 600
 MIN_LABELED_PERFORMANCES = 30  # performances of songs with axis tags an artist needs to be compared
 SINGER_MIN_PERFORMANCES = 20
+# Cover quiz: every singer with at least one playable solo cover (2026-12-01 user request).
+COVER_MIN_COVERS = 1
 # Listening time before answering, by difficulty (2026-11-30 user request: easy ~2 min, normal 1 min, hard 30 s).
 SINGER_LISTEN_SECONDS = {'easy': 120, 'normal': 60, 'hard': 30}
 # Where the listening window starts within the song: beginning, middle, near the end. Rotated so a round
@@ -295,13 +299,14 @@ def singer_pool(session):
     return _cached('singer-pool', build)
 
 
-def pool_summary(session):
-    pool = singer_pool(session)
+def pool_summary(session, source='utawaku'):
+    pool = cover_singer_pool(session) if source == 'cover' else singer_pool(session)
     agencies = defaultdict(int)
     for artist in pool:
         if artist['agency']:
             agencies[artist['agency']] += 1
-    return dict(artist_count=len(pool), min_performances=SINGER_MIN_PERFORMANCES,
+    return dict(artist_count=len(pool),
+                min_performances=COVER_MIN_COVERS if source == 'cover' else SINGER_MIN_PERFORMANCES,
                 agencies=[dict(name=name, artist_count=n) for name, n in
                           sorted(agencies.items(), key=lambda item: (-item[1], item[0]))])
 
@@ -344,17 +349,40 @@ def _singer_playback_end(row, listen=SINGER_LISTEN_SECONDS['normal']):
     return min(end, video_end) if video_end is not None and video_end > start else end
 
 
-def singer_round(session, *, difficulty='normal', count=10, agencies=(), rng=None):
-    rng = rng or random.Random()
-    pool = singer_pool(session)
-    if agencies:
-        pool = [artist for artist in pool if artist['agency'] in set(agencies)]
-    if len(pool) < 4:
-        raise QuizUnavailable('not_enough_artists')
+def _clip_start(start, end, listen, rng, positions):
+    """First listening point between start and end: beginning, middle or near the end, rotated per round."""
+    room = end - start - listen
+    if room < SINGER_MIN_CLIP_ROOM:
+        return start
+    if not positions:
+        positions.extend(SINGER_CLIP_POSITIONS)
+        rng.shuffle(positions)
+    return start + int(room * positions.pop())
+
+
+def _answers(pool, count, rng):
     # Spread questions over different singers; repeat singers only when the pool is small.
     answers = rng.sample(pool, min(count, len(pool)))
     while len(answers) < count:
         answers.append(rng.choice(pool))
+    return answers
+
+
+def _song_payload(song):
+    return dict(id=song['id'], title=song['title'], title_ko=song['title_ko'],
+                original_artist=song['original_artist']) if song else None
+
+
+def singer_round(session, *, difficulty='normal', count=10, agencies=(), source='utawaku', rng=None):
+    rng = rng or random.Random()
+    pool = cover_singer_pool(session) if source == 'cover' else singer_pool(session)
+    if agencies:
+        pool = [artist for artist in pool if artist['agency'] in set(agencies)]
+    if len(pool) < 4:
+        raise QuizUnavailable('not_enough_artists')
+    answers = _answers(pool, count, rng)
+    if source == 'cover':
+        return _cover_round(session, pool, answers, difficulty, rng)
     # A repeated singer appears twice in the list and gets an independent random pick.
     rows = repository.random_performances(session, [artist['id'] for artist in answers], collab_archives(session))
     by_artist = defaultdict(list)
@@ -379,21 +407,96 @@ def singer_round(session, *, difficulty='normal', count=10, agencies=(), rng=Non
             continue
         choices = [artist, *choose_distractors(artist, pool, difficulty, singers.get(row['song_id'], set()), rng)]
         rng.shuffle(choices)
-        start = row['start_seconds']
         playback_end = _singer_playback_end(row, listen)
-        clip_start = start
-        room = playback_end - start - listen
-        if room >= SINGER_MIN_CLIP_ROOM:
-            if not clip_positions:
-                clip_positions = list(SINGER_CLIP_POSITIONS)
-                rng.shuffle(clip_positions)
-            clip_start += int(room * clip_positions.pop())
+        clip_start = _clip_start(row['start_seconds'], playback_end, listen, rng, clip_positions)
         questions.append(dict(
-            performance_id=row['performance_id'], archive_id=row['archive_id'], video_id=row['video_id'],
+            source='utawaku', performance_id=row['performance_id'], archive_id=row['archive_id'],
+            video_id=row['video_id'],
             start_seconds=row['start_seconds'], end_seconds=row['end_seconds'], broadcast_at=row['broadcast_at'],
             clip_start_seconds=clip_start, playback_end_seconds=playback_end,
             listen_seconds=max(1, min(listen, playback_end - clip_start)),
-            song=dict(id=song['id'], title=song['title'], title_ko=song['title_ko'],
-                      original_artist=song['original_artist']),
+            song=_song_payload(song), choices=[_public(choice) for choice in choices], answer_id=artist['id']))
+    return dict(difficulty=difficulty, source='utawaku', questions=questions)
+
+
+# ---- Cover videos ------------------------------------------------------------------------------
+# Same quiz on singers' own cover videos (2026-12-01 user request). Covers carry no song_id: titles are
+# matched to the song master like the recommendation does; unmatched covers are still asked, with the
+# title hidden until the answer (the video title names the singer). The intro and the outro are skipped.
+COVER_INTRO_SECONDS = 15
+COVER_OUTRO_SECONDS = 5
+COVER_MIN_SECONDS = 60
+
+
+def cover_data(session):
+    """artist_id -> playable solo covers [{cover_id, video_id, title, published_at, duration, song_id}]."""
+    def build():
+        credits = defaultdict(list)
+        for row in recommend_repository.cover_rows(session):  # same visibility as the cover tab
+            credits[row['cover_id']].append(row)
+        durations = repository.public_video_durations(session, {rows[0]['video_id'] for rows in credits.values()})
+        index = build_title_index(recommend_repository.song_names(session))
+        covers = defaultdict(list)
+        for cover_id, rows in credits.items():
+            row = rows[0]
+            duration = durations.get(row['video_id'])
+            # One credited singer only; covers announced as collabs or duets are left out too. Other
+            # VTuber names are not checked: a cover title usually names the original singer.
+            if (len({r['artist_id'] for r in rows}) != 1 or not duration or duration < COVER_MIN_SECONDS
+                    or is_collab(row['title'], [row['artist_id']], [], [], set())):
+                continue
+            names = {n for n in (row['name'], row.get('name_ko'), row.get('name_latin'), *(row.get('aliases') or ()))
+                     if n and len(n) >= 2}
+            covers[row['artist_id']].append(dict(
+                cover_id=cover_id, video_id=row['video_id'], title=row['title'], published_at=row.get('published_at'),
+                duration=duration, song_id=match_title(row['title'], index, exclude=names)))
+        return dict(covers)
+    return _cached('cover-data', build)
+
+
+def cover_singer_pool(session):
+    def build():
+        covers = cover_data(session)
+        ids = [artist_id for artist_id, items in covers.items() if len(items) >= COVER_MIN_COVERS]
+        info = repository.artists(session, ids)
+        return [dict(info[artist_id], performances=len(covers[artist_id])) for artist_id in ids if artist_id in info]
+    return _cached('cover-pool', build)
+
+
+def cover_clip(duration, listen, rng, positions):
+    """(clip_start, playback_end) inside a cover video, skipping the intro and the outro."""
+    end = max(1, duration - COVER_OUTRO_SECONDS)
+    start = min(COVER_INTRO_SECONDS, max(0, end - listen))
+    return _clip_start(start, end, listen, rng, positions), end
+
+
+def _cover_round(session, pool, answers, difficulty, rng):
+    covers = cover_data(session)
+    used, picked = set(), []
+    for artist in answers:
+        candidates = [c for c in covers.get(artist['id'], []) if c['cover_id'] not in used]
+        if candidates:
+            cover = rng.choice(candidates)
+            used.add(cover['cover_id'])
+            picked.append((artist, cover))
+    song_ids = {cover['song_id'] for _, cover in picked if cover['song_id']}
+    singers = defaultdict(set)  # covers of the same song, for hard distractors
+    for artist_id, items in covers.items():
+        for item in items:
+            if item['song_id'] in song_ids:
+                singers[item['song_id']].add(artist_id)
+    songs = repository.songs(session, song_ids)
+    questions, positions = [], []
+    listen = SINGER_LISTEN_SECONDS[difficulty]
+    for artist, cover in picked:
+        choices = [artist, *choose_distractors(artist, pool, difficulty, singers.get(cover['song_id'], set()), rng)]
+        rng.shuffle(choices)
+        clip_start, end = cover_clip(cover['duration'], listen, rng, positions)
+        questions.append(dict(
+            source='cover', cover_id=cover['cover_id'], video_id=cover['video_id'], video_title=cover['title'],
+            start_seconds=0, end_seconds=cover['duration'], broadcast_at=cover['published_at'],
+            clip_start_seconds=clip_start, playback_end_seconds=end,
+            listen_seconds=max(1, min(listen, end - clip_start)),
+            song=_song_payload(songs.get(cover['song_id'])),
             choices=[_public(choice) for choice in choices], answer_id=artist['id']))
-    return dict(difficulty=difficulty, questions=questions)
+    return dict(difficulty=difficulty, source='cover', questions=questions)

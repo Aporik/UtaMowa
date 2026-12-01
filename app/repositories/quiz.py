@@ -132,3 +132,13 @@ def song_singers(session, song_ids):
     rows = session.execute(text(f"""SELECT p.song_id,array_agg(DISTINCT pa.artist_id) artists
       {SINGLE_SINGER} AND {VISIBLE} AND p.song_id=ANY(:songs) GROUP BY 1"""), {'songs': list(song_ids)}).all()
     return {song_id: set(artist_ids) for song_id, artist_ids in rows}
+
+
+def public_video_durations(session, video_ids):
+    """platform_video_id -> duration_seconds for public YouTube videos with a known length."""
+    if not video_ids:
+        return {}
+    rows = session.execute(text("""SELECT platform_video_id,duration_seconds FROM videos
+      WHERE platform='youtube' AND platform_video_id=ANY(:ids) AND archived_at IS NULL
+        AND availability='public' AND duration_seconds IS NOT NULL"""), {'ids': list(video_ids)}).all()
+    return dict(rows)
