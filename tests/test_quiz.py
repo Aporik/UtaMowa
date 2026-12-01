@@ -61,9 +61,27 @@ def test_hard_distractors_prefer_same_song_then_agency():
     assert len({a['id'] for a in easy}) == 3
 
 
+def test_collab_streams_are_detected():
+    names = [(1, 'ヨミ'), (2, 'HACHI'), (3, 'VESPERBELL'), (4, 'えん'), (5, 'shin'), (6, '水瀬 凪'), (7, 'MOCO'), (8, 'HONK THE HORN')]
+    patterns = quiz.name_patterns(names)
+    groups = {(3, 1), (8, 7)}
+    collab = lambda title, singer, hosts=(): quiz.is_collab(title, [singer], list(hosts), patterns, groups)
+    assert collab('【歌枠】ヨミと歌うぞ～～！！【HACHI 】', 2)
+    assert collab('【3D歌枠】#よみなせ【VESPERBELLヨミ,水瀬 凪/RK Music】', 6)
+    assert collab('【コラボ歌枠】SPECIAL COLLABO', 9)
+    assert collab('【歌枠】花占いとか信じるタイプです【#ヨミネロ】', 1)  # pair hashtag
+    assert collab('【歌枠】', 9, hosts=[9, 2])
+    assert not collab('【歌枠】ゴリラ【VESPERBELL ヨミ】', 1)  # own group name
+    assert not collab('【歌枠】HONK THE HORN', 7, hosts=[8, 7])  # unit stream
+    assert not collab('【歌枠】おうえんソング', 9)  # short hiragana name skipped
+    assert not collab('Brave Shine 歌枠', 9)  # latin names match whole words only
+    assert not collab('【#色づく夜の歌枠リレー】', 9)  # relays are solo streams
+
+
 def test_singer_round_mixes_sections_and_bounds_clips(monkeypatch):
     artists = [dict(id=i, name=str(i), name_ko=None, avatar_url=None, agency=None) for i in range(1, 8)]
     monkeypatch.setattr(quiz, 'singer_pool', lambda _: artists)
+    monkeypatch.setattr(quiz, 'collab_archives', lambda _: [])
     base = dict(archive_id=1, song_id=1, video_id='abcdefghijk', broadcast_at=None,
                 start_seconds=100, end_seconds=280)
     rows = [dict(base, performance_id=i, artist_id=i) for i in range(1, 4)]

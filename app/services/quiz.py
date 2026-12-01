@@ -10,6 +10,7 @@ from collections import defaultdict
 import logging
 import math
 import random
+import re
 from threading import Lock
 import time
 
@@ -236,9 +237,59 @@ def taste_result(session, scores: list[float], hikigatari: float = 0):
 
 # ---- "Who sang it?" -------------------------------------------------------------------------
 
+# Collab streams are left out of the listening quiz: their setlists credit every song to the channel
+# owner even when the guest sang it (2026-12-01 user request). Relays (歌枠リレー) are solo streams.
+COLLAB_WORDS = re.compile(r'コラボ|ｺﾗﾎﾞ|collab|ゲスト|guest|対談|デュエット|duet|セッション|合同歌枠'
+                          r'|ふたりで|2人で|二人で|3人で|三人で', re.IGNORECASE)
+# Pair hashtags that join two singers' names with no separator, so name matching cannot see them
+# (ヨミ + NERO, written ネロ). Add new ones here when found.
+COLLAB_TAGS = ('#ヨミネロ',)
+HIRAGANA = re.compile('^[぀-ゟ]+$')
+
+
+def name_patterns(names):
+    """(artist_id, pattern) for names that can be found in a title without matching ordinary words.
+
+    Latin names match as whole words ("shin" not in "Shine"); one-character and short hiragana names
+    (e.g. えん) are skipped."""
+    patterns = []
+    for artist_id, name in names:
+        name = (name or '').strip().lower()
+        if len(name) < 2 or (len(name) < 3 and HIRAGANA.match(name)):
+            continue
+        if name.isascii():
+            if len(name) < 3:
+                continue
+            patterns.append((artist_id, re.compile(r'(?<![a-z0-9])' + re.escape(name) + r'(?![a-z0-9])')))
+        else:
+            patterns.append((artist_id, re.compile(re.escape(name))))
+    return patterns
+
+
+def is_collab(title, singers, hosts, patterns, groups):
+    """True when the stream looks like it has another performer besides the credited singer(s)."""
+    title = (title or '').lower()
+    if COLLAB_WORDS.search(title) or any(tag.lower() in title for tag in COLLAB_TAGS):
+        return True
+    own = set(singers)
+    related = own | {g for g, m in groups if m in own} | {m for g, m in groups if g in own}
+    if set(hosts) - related:
+        return True
+    return any(artist_id not in related and pattern.search(title) for artist_id, pattern in patterns)
+
+
+def collab_archives(session):
+    def build():
+        patterns = name_patterns(repository.vtuber_names(session))
+        groups = repository.group_pairs(session)
+        return [row['id'] for row in repository.singer_archives(session)
+                if is_collab(row['title'], row['singers'], row['hosts'], patterns, groups)]
+    return _cached('singer-collab', build)
+
+
 def singer_pool(session):
     def build():
-        rows = repository.singer_pool(session, SINGER_MIN_PERFORMANCES)
+        rows = repository.singer_pool(session, SINGER_MIN_PERFORMANCES, collab_archives(session))
         info = repository.artists(session, [row['id'] for row in rows])
         return [dict(info[row['id']], performances=row['n']) for row in rows if row['id'] in info]
     return _cached('singer-pool', build)
@@ -305,7 +356,7 @@ def singer_round(session, *, difficulty='normal', count=10, agencies=(), rng=Non
     while len(answers) < count:
         answers.append(rng.choice(pool))
     # A repeated singer appears twice in the list and gets an independent random pick.
-    rows = repository.random_performances(session, [artist['id'] for artist in answers])
+    rows = repository.random_performances(session, [artist['id'] for artist in answers], collab_archives(session))
     by_artist = defaultdict(list)
     for row in rows:
         by_artist[row['artist_id']].append(row)
