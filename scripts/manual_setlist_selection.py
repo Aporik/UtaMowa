@@ -11,11 +11,15 @@ or OpenAI calls):
   score   --decisions DIR     compare sample decisions with the answer key
   apply   --decisions DIR     validate decisions and store them like the collector does (dry-run unless
                               --apply). One transaction per stream; receipts in catalog_imports/changes.
+          --extend            also add songs an earlier run of this tool missed to the setlists it stored
+                              (rows unchanged since then only; kept rows keep their ids and are renumbered).
 
 Decision file: JSON list of {"archive_id", "document_id" (null = no setlist), "songs": [{"line",
 "end_line"?, "title", "artist"?}]}. Every song must quote its comment line: one timestamp (optionally a
 start~end range) on the span, title (and artist when given) copied from it, starts unique and inside the
 video. Rows link songs only through confirmed match keys, the same as the collector.
+A line with two times where exactly one is bracketed ("(00:15:06) 00:15:20 1. Song" or "02:18:55 (02:19:02)
+12. Song") uses the bare time: the bracketed one marks the title call before the song.
 """
 from __future__ import annotations
 
@@ -112,6 +116,19 @@ def load_decisions(folder: Path):
     return decisions
 
 
+def paren_pair(line, matches):
+    """The bare match when exactly one of two adjacent times is bracketed: "(t1) t2" or "t1 (t2)"."""
+    def bracketed(m):
+        return m.start() > 0 and line[m.start() - 1] in '(（' and line[m.end():m.end() + 1] in (')', '）')
+    first, second = matches
+    between = line[first.end():second.start()]
+    if bracketed(first) and not bracketed(second) and re.fullmatch(r'[)）]\s+', between):
+        return second
+    if bracketed(second) and not bracketed(first) and re.fullmatch(r'\s+[(（]', between):
+        return first
+    return None
+
+
 def verify(decision, candidates, duration):
     """Rows like the collector's verified_rows, or ValueError."""
     if decision.get('document_id') is None:
@@ -132,7 +149,10 @@ def verify(decision, candidates, duration):
         if len(stamps) != 1 or not 1 <= len(stamps[0][1]) <= 2:
             raise ValueError(f'Ambiguous timestamps at line {start}')
         index, matches = stamps[0]
-        if len(matches) == 2:
+        if len(matches) == 2 and (bare := paren_pair(span[index], matches)) is not None:
+            # "(00:15:06) 00:15:20 1. Song": the bracketed time is the title call, the bare one the vocal start.
+            matches = [bare]
+        elif len(matches) == 2:
             separator = span[index][matches[0].end():matches[1].start()]
             if not re.fullmatch(r'\s*[~〜～–—−-]\s*', separator) or \
                     timestamp_seconds(matches[1].group(1)) <= timestamp_seconds(matches[0].group(1)):
@@ -214,6 +234,97 @@ def check(args):
     print(json.dumps(dict(decisions=len(decisions), missing=sorted(missing), rows=rows, errors=errors), ensure_ascii=False))
 
 
+def extend(s, identity, archive, decision, write):
+    """Add the songs an earlier manual decision missed to a setlist it stored (2026-12-01 bracketed-time rule).
+
+    Only for setlists stored by this tool and left untouched since: every existing row must still be the
+    same row on the same comment and start, so kept rows (ids, credits, links) survive and are renumbered.
+    Returns the number of rows added (0 when already extended or nothing is missing).
+    """
+    archive_id = archive.id
+    if s.execute(text("""SELECT 1 FROM catalog_imports WHERE result_summary->>'kind'=:p
+            AND (result_summary->>'archive_id')::int=:a"""), {'p': POLICY + ':extend', 'a': archive_id}).first():
+        return 0
+    receipt = s.execute(text("""SELECT i.id FROM catalog_imports i WHERE i.result_summary->>'kind'=:p
+        AND (i.result_summary->>'archive_id')::int=:a"""), {'p': POLICY, 'a': archive_id}).scalar_one_or_none()
+    if receipt is None:
+        raise ValueError('Setlist not stored by this tool')
+    stored = {r.entity_id: r.after_data for r in s.execute(text("""SELECT entity_id,after_data FROM catalog_changes
+        WHERE import_id=:r AND entity_type='performances' AND action='create'"""), {'r': receipt})}
+    existing = s.execute(text("""SELECT id,ordinal,start_seconds,raw_title,source_document_id,song_id,archived_at,
+        to_jsonb(performances) data FROM performances WHERE archive_id=:a ORDER BY ordinal FOR UPDATE"""),
+        {'a': archive_id}).all()
+    if {p.id for p in existing} != set(stored) or any(p.archived_at is not None for p in existing):
+        raise ValueError('Setlist rows changed since the manual import')
+    for p in existing:
+        before = stored[p.id]
+        if (p.start_seconds, p.raw_title, p.source_document_id, p.song_id) != (
+                before['start_seconds'], before['raw_title'], before['source_document_id'], before['song_id']):
+            raise ValueError(f'Row {p.id} edited since the manual import')
+        if p.source_document_id != decision['document_id']:
+            raise ValueError('Decision uses a different comment')
+    rows = verify(decision, latest_candidates(s, archive_id), archive.duration_seconds)
+    starts = {r['start_seconds']: r for r in rows}
+    if any(p.start_seconds not in starts or starts[p.start_seconds]['title'] != p.raw_title for p in existing):
+        raise ValueError('Stored rows are not part of the new setlist')
+    kept = {p.start_seconds: p for p in existing}
+    new = [r for r in rows if r['start_seconds'] not in kept]
+    if not new or not write:
+        return len(new)
+    s.execute(text('SET CONSTRAINTS ALL DEFERRED'))
+    changes = []
+    songs = song_match_keys.link_song_ids(s, [(r['title'], r['original_artist']) for r in new])
+    song_of = {r['start_seconds']: song for r, song in zip(new, songs, strict=True)}
+    entries = []
+    for ordinal, row in enumerate(rows, 1):
+        if row['start_seconds'] in kept:
+            p = kept[row['start_seconds']]
+            after = s.execute(text('''UPDATE performances SET ordinal=:o WHERE id=:id
+                RETURNING to_jsonb(performances)'''), {'o': ordinal, 'id': p.id}).scalar_one()
+            if p.ordinal != ordinal:
+                changes.append(('performances', p.id, 'update', after, p.data))
+        else:
+            entries.append(dict(ordinal=ordinal, seconds=row['start_seconds'], title=row['title'],
+                                artist=row['original_artist'], stamp=row['timestamp'], song=song_of[row['start_seconds']]))
+    performances = s.execute(text('''INSERT INTO performances(archive_id,ordinal,start_seconds,raw_title,raw_artist,
+            raw_timestamp,source_document_id,song_id)
+        SELECT :archive,x.ordinal,x.seconds,x.title,x.artist,x.stamp,:document,x.song
+        FROM jsonb_to_recordset(CAST(:entries AS jsonb))
+          x(ordinal integer,seconds integer,title text,artist text,stamp text,song integer)
+        ORDER BY x.ordinal RETURNING id,to_jsonb(performances) data'''),
+        dict(archive=archive_id, document=decision['document_id'], entries=json.dumps(entries, ensure_ascii=False))).all()
+    if len(performances) != len(entries):
+        raise RuntimeError(f'Performance insert count mismatch: {archive_id}')
+    changes += [('performances', p.id, 'create', p.data, None) for p in performances]
+    # Same singer as the kept rows (the owner credit the first import recorded).
+    singers = s.execute(text('''SELECT DISTINCT artist_id FROM performance_artists
+        WHERE performance_id=ANY(CAST(:ids AS integer[]))'''), {'ids': list(kept_ids := [p.id for p in existing])}).scalars().all()
+    if len(singers) == 1:
+        credits = s.execute(text('''INSERT INTO performance_artists(performance_id,artist_id,role,position)
+            SELECT p,:a,'lead',0 FROM unnest(CAST(:ids AS integer[])) p RETURNING id,to_jsonb(performance_artists) data'''),
+            dict(a=singers[0], ids=[p.id for p in performances])).all()
+        changes += [('performance_artists', c.id, 'create', c.data, None) for c in credits]
+    body = dict(policy=POLICY, action='extend', archive_id=archive_id, decision=decision, kept=kept_ids)
+    raw = json.dumps(body, sort_keys=True, ensure_ascii=False)
+    new_receipt = s.execute(text('''INSERT INTO catalog_imports(operation_id,catalog_instance_id,manifest_hash,source_kind,
+        result_mapping,result_summary) VALUES (:op,:instance,:hash,'manual',CAST(:mapping AS jsonb),CAST(:summary AS jsonb))
+        RETURNING id'''), dict(op=str(uuid.uuid5(uuid.NAMESPACE_URL, f'{identity}:{POLICY}:extend:{archive_id}')),
+            instance=identity, hash=hashlib.sha256(raw.encode()).hexdigest(),
+            mapping=json.dumps([dict(entity_type=t, id=i) for t, i, _, _, _ in changes]),
+            summary=json.dumps(dict(kind=POLICY + ':extend', archive_id=archive_id, extends_import_id=receipt,
+                                    source_document_id=decision['document_id'], rows=len(rows), added=len(new),
+                                    credit_policy=OWNER_ATTRIBUTION_POLICY, review_status='provisional',
+                                    model_calls=0)))).scalar_one()
+    proof = dict(policy=POLICY, source_document_id=decision['document_id'], rule='bracketed-time-bare-start')
+    s.execute(text('''INSERT INTO catalog_changes(import_id,entity_type,entity_id,action,before_data,after_data,provenance)
+        SELECT :r,x.t,x.i,x.act,x.before,x.after,x.proof FROM jsonb_to_recordset(CAST(:changes AS jsonb))
+          x(t text,i integer,act text,before jsonb,after jsonb,proof jsonb)'''),
+        dict(r=new_receipt, changes=json.dumps([dict(t=t, i=i, act=act, before=old, after=data, proof=proof)
+                                                for t, i, act, data, old in changes], default=str, ensure_ascii=False)))
+    s.commit()
+    return len(new)
+
+
 def apply(args):
     decisions = load_decisions(Path(args.decisions))
     summary = dict(streams=len(decisions), stored=0, rows=0, linked=0, no_setlist=0, rejected=0, skipped=0)
@@ -224,6 +335,16 @@ def apply(args):
             archive = s.execute(text("""SELECT l.id,l.version,l.setlist_state,v.platform_video_id,v.duration_seconds,
                     v.source_account_id FROM live_archives l JOIN videos v ON v.id=l.video_id
                 WHERE l.id=:a AND l.archived_at IS NULL FOR UPDATE OF l"""), {'a': archive_id}).first()
+            if args.extend and archive and archive.setlist_state == 'partial':
+                try:
+                    added = extend(s, identity, archive, decision, args.apply)
+                except ValueError as exc:
+                    summary['rejected'] += 1
+                    rejected.append((archive_id, str(exc)))
+                    continue
+                summary['extended' if added else 'skipped'] = summary.get('extended' if added else 'skipped', 0) + 1
+                summary['rows'] += added
+                continue
             if not archive or archive.setlist_state != 'unprocessed' or s.execute(
                     text('SELECT 1 FROM performances WHERE archive_id=:a'), {'a': archive_id}).first():
                 summary['skipped'] += 1
@@ -316,5 +437,7 @@ if __name__ == '__main__':
     p = sub.add_parser('apply')
     p.add_argument('--decisions', required=True)
     p.add_argument('--apply', action='store_true')
+    p.add_argument('--extend', action='store_true',
+                   help='add missing songs to setlists this tool stored earlier (kept rows are renumbered)')
     args = parser.parse_args()
     dict(export=export, score=score, check=check, apply=apply)[args.command](args)
