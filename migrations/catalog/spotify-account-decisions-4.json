@@ -1,0 +1,35 @@
+{
+ "policy": "spotify-account-candidates-v1",
+ "catalog_instance_id": "492225c1-03b5-4bc0-920b-71f20e29914d",
+ "exported_at": "2026-12-01T00:00:00Z",
+ "items": [
+  {
+   "artist_id": 1047,
+   "version": 2,
+   "name_native": "道明寺ここあ",
+   "decision": "accept",
+   "basis": "name_exact_release_titles",
+   "relationship": "owner",
+   "spotify_id": "0jcSThWUVZxdvtvEZO3EX1",
+   "spotify_name": "道明寺ここあ",
+   "evidence": {
+    "wikidata": [],
+    "overlap": [
+     "Fall in Sunset",
+     "Horizon",
+     "マジックアワー・ノーオーディエンス",
+     "RIOT OF EMOTIONS"
+    ],
+    "followers": 6454
+   },
+   "alternatives": [
+    {
+     "spotify_id": "0mv1Ilgh3ZLl5qGVqOTat8",
+     "spotify_name": "COCOA DOMYOJI",
+     "note": "발매 0건"
+    }
+   ],
+   "note": "2026-12-01 사용자 요청(道明寺ここあ 추가). 공식 YouTube MV 제목과 Spotify 발매 제목 일치."
+  }
+ ]
+}

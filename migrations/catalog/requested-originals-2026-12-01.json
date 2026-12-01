@@ -1,0 +1,24 @@
+{
+  "policy": "requested-originals-2026-12-01-domyoji-cocoa-v1",
+  "reviewed_on": "2026-12-01",
+  "artist_slug": "domyoji-cocoa",
+  "account_channel_id": "UC5Xse6X7vB_nUL5HvEFVo_g",
+  "basis": "공식 채널 MV 설명의 Vocal 크레딧과 'Presented by RIOT MUSIC'. Spotify 녹음은 공식 아티스트 계정(0jcSThWUVZxdvtvEZO3EX1) 수집분.",
+  "items": [
+    {"video_id": "2ALRSD6RApo", "action": "link", "recording_id": 10581, "title": "Fall in Sunset",
+     "evidence": ["Vocal : Cocoa Domyoji (RIOT MUSIC)", "Music & Lyrics & Arrange : みきとP"]},
+    {"video_id": "ajw8Ne9aKgw", "action": "link", "recording_id": 10577, "title": "Horizon",
+     "evidence": ["Horizon / 道明寺ここあ", "Vocal：道明寺ここあ"]},
+    {"video_id": "4YvawcT3qaw", "action": "link", "recording_id": 10579, "title": "マジックアワー・ノーオーディエンス",
+     "evidence": ["マジックアワー・ノーオーディエンス / 道明寺ここあ", "Vocal : 道明寺ここあ (RIOT MUSIC)"]},
+    {"video_id": "RcLo1ztXfDw", "action": "create", "title": "スターチス", "artist_slugs": ["domyoji-cocoa"],
+     "evidence": ["スターチス / 道明寺ここあ", "Vocal : 道明寺ここあ (RIOT MUSIC)", "Lyrics : micco"]},
+    {"video_id": "gp5Sy3AQZY0", "action": "create", "title": "One for Everything - 道明寺ここあ Ver.", "song_id": 2814,
+     "artist_slugs": ["domyoji-cocoa"],
+     "evidence": ["One for Everything / 道明寺ここあ", "Vocal : 道明寺ここあ", "Lyrics : RUCCA"]},
+    {"video_id": "XVUjLkd0lG4", "action": "link", "recording_id": 8693, "title": "One for Everything",
+     "add_artist_slugs": ["domyoji-cocoa"],
+     "evidence": ["One for Everything / 道明寺ここあ 芦澤サキ 松永依織 長瀬有花 凪原涼菜", "Vocal : RIOT MUSIC Artist"],
+     "note": "RIOT OF EMOTIONS 1번 트랙(기존 녹음 8693, 松永依織 크레딧)에 MV를 연결하고 道明寺ここあ 크레딧을 추가한다. 芦澤サキ·長瀬有花·凪原涼菜는 카탈로그에 없어 크레딧하지 않는다."}
+  ]
+}
