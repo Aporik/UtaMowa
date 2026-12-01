@@ -1,0 +1,109 @@
+"""Multiplayer original-song title quiz rooms (beta). See `app/services/quiz_rooms.py`."""
+import json
+import secrets
+import time
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Response, WebSocket, WebSocketDisconnect
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.security import require_api_key
+from app.db.catalog_session import catalog_runtime_session, get_catalog_session
+from app.services import quiz_room_pool as pool
+from app.services.quiz_rooms import Hub, RoomError
+
+router = APIRouter(prefix='/quiz/rooms', tags=['quiz'])
+MAX_MESSAGE_BYTES = 2048
+
+
+class PoolAgency(BaseModel):
+    name: str
+    count: int
+
+
+class RoomPool(BaseModel):
+    total: int
+    min_songs: int
+    agencies: list[PoolAgency]
+
+
+def _load_songs() -> list[pool.Song]:
+    with catalog_runtime_session() as session:
+        return pool.load(session)
+
+
+async def _songs() -> list[pool.Song]:
+    return await run_in_threadpool(_load_songs)
+
+
+hub = Hub(_songs)
+
+
+@router.get('/pool', response_model=RoomPool, dependencies=[Depends(require_api_key)])
+def room_pool(session: Annotated[Session, Depends(get_catalog_session)], response: Response):
+    """Original MV counts for the room setup screen (cached for 10 minutes)."""
+    if not settings.quiz_rooms_enabled:
+        raise HTTPException(404, 'Not Found')
+    response.headers['Cache-Control'] = 'private, max-age=300'
+    return pool.summary(pool.load(session))
+
+
+@router.websocket('/ws')
+async def room_socket(websocket: WebSocket):
+    # Beta: closed unless QUIZ_ROOMS_ENABLED=true (local development only for now).
+    if not settings.quiz_rooms_enabled:
+        await websocket.close(code=1008)
+        return
+    if settings.api_key and not secrets.compare_digest(websocket.headers.get('x-api-key') or '', settings.api_key):
+        await websocket.close(code=1008)
+        return
+    await websocket.accept()
+
+    async def send(message: dict) -> None:
+        await websocket.send_text(json.dumps(message, ensure_ascii=False))
+
+    room = player = None
+    try:
+        while True:
+            raw = await websocket.receive_text()
+            if len(raw.encode()) > MAX_MESSAGE_BYTES:
+                await send(dict(type='error', code='too_large', message='메시지가 너무 커요.'))
+                continue
+            try:
+                data = json.loads(raw)
+                if not isinstance(data, dict):
+                    raise ValueError
+            except ValueError:
+                await send(dict(type='error', code='invalid_message', message='잘못된 메시지예요.'))
+                continue
+            kind = data.get('type')
+            try:
+                if kind == 'ping':
+                    await send(dict(type='pong', server_now=int(time.time() * 1000)))
+                elif room is None:
+                    if kind == 'create':
+                        room, player = await hub.create(data.get('name'), send)
+                    elif kind == 'join':
+                        room, player = await hub.join(data.get('code'), data.get('name'), data.get('token'), send)
+                    else:
+                        raise RoomError('not_joined', '먼저 방에 들어가 주세요.')
+                elif kind == 'settings':
+                    await hub.update_settings(room, player, data.get('settings') or {})
+                elif kind == 'start':
+                    await hub.start(room, player)
+                elif kind == 'answer':
+                    await hub.answer(room, player, data)
+                elif kind == 'next':
+                    await hub.next(room, player)
+                else:
+                    raise RoomError('unknown', '알 수 없는 요청이에요.')
+            except RoomError as exc:
+                await send(dict(type='error', code=exc.code, message=exc.message))
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if room is not None and player is not None:
+            await hub.leave(room, player, send)

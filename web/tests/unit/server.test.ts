@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { createServer, request, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -142,7 +143,13 @@ test('production proxy pins its backend, serves decoded data, and survives malfo
     expect(await rawGet(webPort, '/')).toEqual({ status: 200, body: '<html>fixture</html>' })
 
     // World cup results are the only POST forwarded; other writes stay blocked.
-    const result = await rawWrite(webPort, '/api/worldcup/results', '{"size":16}', 'POST', 'do-not-forward')
+    const result = await rawWrite(
+      webPort,
+      '/api/worldcup/results',
+      '{"size":16}',
+      'POST',
+      'do-not-forward',
+    )
     expect(result).toEqual({ status: 201, body: '{"run_id":1}' })
     expect(posts).toHaveLength(1)
     expect(posts[0]).toMatchObject({ path: '/api/worldcup/results', body: '{"size":16}' })
@@ -157,12 +164,16 @@ test('production proxy pins its backend, serves decoded data, and survives malfo
     expect(posts).toHaveLength(1)
     const lyricsPath = '/api/recordings/11/lyrics'
     const draft = '{"version":null,"original_lyrics":"fixture"}'
-    expect(await rawWrite(webPort, lyricsPath, draft, 'PUT', 'fixture-editor'))
-      .toEqual({ status: 200, body: '{"version":1}' })
+    expect(await rawWrite(webPort, lyricsPath, draft, 'PUT', 'fixture-editor')).toEqual({
+      status: 200,
+      body: '{"version":1}',
+    })
     expect(posts[1]).toMatchObject({ path: lyricsPath, body: draft })
     expect(posts[1].headers['x-api-key']).toBe('fixture-key')
     expect(posts[1].headers['x-lyrics-editor-key']).toBe('fixture-editor')
-    expect(await rawWrite(webPort, '/api/v2/recordings/11/lyrics', draft, 'PUT')).toMatchObject({ status: 405 })
+    expect(await rawWrite(webPort, '/api/v2/recordings/11/lyrics', draft, 'PUT')).toMatchObject({
+      status: 405,
+    })
     expect(await rawWrite(webPort, lyricsPath, draft)).toMatchObject({ status: 405 })
   } finally {
     // Wait for the server process to exit before removing its directory (EBUSY on Windows).
@@ -175,6 +186,76 @@ test('production proxy pins its backend, serves decoded data, and survives malfo
     foreign.closeAllConnections()
     if (backend.listening) await new Promise<void>((resolve) => backend.close(() => resolve()))
     if (foreign.listening) await new Promise<void>((resolve) => foreign.close(() => resolve()))
+    await rm(dir, { recursive: true, force: true })
+  }
+}, 15000)
+
+test('production proxy passes only the quiz room WebSocket to the backend with the API key', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'schedule-web-ws-'))
+  await mkdir(join(dir, 'dist'))
+  await writeFile(join(dir, 'dist', 'index.html'), '<html>fixture</html>')
+  const upgrades: { path?: string; key?: unknown }[] = []
+  const backend = createServer()
+  backend.on('upgrade', (incoming, socket) => {
+    upgrades.push({ path: incoming.url, key: incoming.headers['x-api-key'] })
+    socket.on('error', () => {}) // the proxy drops the connection when the test closes it
+    const accept = createHash('sha1')
+      .update(`${incoming.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+      .digest('base64')
+    socket.write(
+      'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+        `Sec-WebSocket-Accept: ${accept}\r\n\r\n`,
+    )
+    const text = Buffer.from('hello')
+    socket.write(Buffer.concat([Buffer.from([0x81, text.length]), text]))
+  })
+  let child: ChildProcess | undefined
+  try {
+    const backendPort = await listen(backend)
+    const reservation = createServer()
+    const webPort = await listen(reservation)
+    await new Promise<void>((resolve) => reservation.close(() => resolve()))
+    child = spawn(process.execPath, [fileURLToPath(new URL('../../server.mjs', import.meta.url))], {
+      cwd: dir,
+      env: {
+        ...process.env,
+        PORT: String(webPort),
+        BACKEND_URL: `http://127.0.0.1:${backendPort}`,
+        BACKEND_API_KEY: 'fixture-key',
+        QUIZ_ROOMS_ENABLED: 'true',
+      },
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    await new Promise<void>((resolve, reject) => {
+      child?.stdout?.once('data', () => resolve())
+      child?.once('exit', () => reject(new Error('Web server exited during startup')))
+    })
+    const message = await new Promise<string>((resolve, reject) => {
+      const socket = new WebSocket(`ws://127.0.0.1:${webPort}/api/quiz/rooms/ws`)
+      socket.onmessage = (event) => {
+        resolve(String(event.data))
+        socket.close()
+      }
+      socket.onerror = () => reject(new Error('WebSocket failed'))
+    })
+    expect(message).toBe('hello')
+    expect(upgrades).toEqual([{ path: '/api/quiz/rooms/ws', key: 'fixture-key' }])
+    const refused = await new Promise<boolean>((resolve) => {
+      const socket = new WebSocket(`ws://127.0.0.1:${webPort}/api/artists`)
+      socket.onopen = () => resolve(false)
+      socket.onerror = () => resolve(true)
+    })
+    expect(refused).toBe(true)
+    expect(upgrades).toHaveLength(1)
+  } finally {
+    if (child && child.exitCode === null) {
+      const exited = new Promise<void>((resolve) => child?.once('exit', () => resolve()))
+      child.kill()
+      await exited
+    }
+    backend.closeAllConnections()
+    if (backend.listening) await new Promise<void>((resolve) => backend.close(() => resolve()))
     await rm(dir, { recursive: true, force: true })
   }
 }, 15000)

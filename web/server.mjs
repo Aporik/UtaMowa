@@ -1,6 +1,7 @@
 import { createReadStream, existsSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
-import { createServer } from 'node:http'
+import { createServer, request as httpRequest } from 'node:http'
+import { request as httpsRequest } from 'node:https'
 import { extname, normalize, resolve, sep } from 'node:path'
 
 const port = Number(process.env.PORT || 3000)
@@ -8,6 +9,9 @@ const backendUrl = process.env.BACKEND_URL
 const apiKey = process.env.BACKEND_API_KEY
 const distDir = resolve('dist')
 const lyricsWritePath = /^\/api\/recordings\/[1-9]\d*\/lyrics$/
+const roomSocketPath = '/api/quiz/rooms/ws'
+// Title quiz rooms are a local-only beta: the proxy stays closed unless explicitly enabled.
+const quizRoomsEnabled = process.env.QUIZ_ROOMS_ENABLED === 'true'
 
 class BodyTooLarge extends Error {}
 
@@ -137,6 +141,67 @@ const server = createServer(async (request, response) => {
       response.end(JSON.stringify({ detail: 'Unable to handle request.' }))
     }
   }
+})
+
+// Title quiz rooms (beta): pass the one WebSocket path through to the backend with the API key.
+// Other upgrade requests are refused, like other non-read API methods.
+server.on('upgrade', (request, socket, head) => {
+  const reject = (status, text) => {
+    socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
+  }
+  let pathname
+  try {
+    pathname = new URL(request.url || '/', 'http://localhost').pathname
+  } catch {
+    reject(400, 'Bad Request')
+    return
+  }
+  if (!quizRoomsEnabled || pathname !== roomSocketPath || (request.headers.upgrade || '').toLowerCase() !== 'websocket') {
+    reject(404, 'Not Found')
+    return
+  }
+  if (!backendUrl) {
+    reject(503, 'Service Unavailable')
+    return
+  }
+  const target = new URL(roomSocketPath, backendUrl)
+  const headers = {
+    connection: 'Upgrade',
+    upgrade: 'websocket',
+    host: target.host,
+    'sec-websocket-key': request.headers['sec-websocket-key'],
+    'sec-websocket-version': request.headers['sec-websocket-version'],
+  }
+  if (request.headers['sec-websocket-extensions'])
+    headers['sec-websocket-extensions'] = request.headers['sec-websocket-extensions']
+  if (request.headers['sec-websocket-protocol'])
+    headers['sec-websocket-protocol'] = request.headers['sec-websocket-protocol']
+  if (apiKey) headers['X-API-Key'] = apiKey
+  const upstream = (target.protocol === 'https:' ? httpsRequest : httpRequest)(target, { headers })
+  upstream.on('upgrade', (response, upstreamSocket, upstreamHead) => {
+    const lines = [`HTTP/1.1 ${response.statusCode} ${response.statusMessage}`]
+    for (let i = 0; i < response.rawHeaders.length; i += 2)
+      lines.push(`${response.rawHeaders[i]}: ${response.rawHeaders[i + 1]}`)
+    socket.write(lines.join('\r\n') + '\r\n\r\n')
+    if (upstreamHead?.length) socket.write(upstreamHead)
+    if (head?.length) upstreamSocket.write(head)
+    upstreamSocket.pipe(socket).pipe(upstreamSocket)
+    const close = () => {
+      socket.destroy()
+      upstreamSocket.destroy()
+    }
+    socket.on('error', close)
+    upstreamSocket.on('error', close)
+    socket.on('close', close)
+    upstreamSocket.on('close', close)
+  })
+  upstream.on('response', (response) => {
+    reject(502, 'Bad Gateway')
+    response.resume()
+  })
+  upstream.on('error', () => reject(502, 'Bad Gateway'))
+  socket.on('error', () => upstream.destroy())
+  upstream.end()
 })
 
 server.listen(port, '0.0.0.0', () => {
