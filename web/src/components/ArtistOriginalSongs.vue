@@ -29,7 +29,6 @@ import ResourceState from '@/components/ResourceState.vue'
 import SongVideoDialog from '@/components/SongVideoDialog.vue'
 import ViewModeToggle from '@/components/ViewModeToggle.vue'
 import { listView } from '@/composables/preferences'
-import OriginalLyricsDialog from '@/components/OriginalLyricsDialog.vue'
 import OriginalLyricsPanel from '@/components/OriginalLyricsPanel.vue'
 import OriginalLyricsEditor from '@/components/OriginalLyricsEditor.vue'
 import { useOriginalLyricsEditor } from '@/composables/useOriginalLyricsEditor'
@@ -56,10 +55,12 @@ const moreLoading = ref(false)
 const moreError = ref('')
 const failedImages = ref(new Set<string>())
 let moreController: AbortController | undefined
-const playing = shallowRef<ExploredSong | null>(null)
-const lyricsSong = shallowRef<ExploredSong | null>(null)
-// Song playing in the docked panel beside the list (player + lyrics).
+// A song opens docked beside the list (player + lyrics). The panel can expand it into the large
+// player (with lyrics) and the large player can hand it back; each move keeps the playback second.
 const docked = shallowRef<ExploredSong | null>(null)
+const dockedStart = ref(0)
+const playing = shallowRef<ExploredSong | null>(null)
+const playingStart = ref(0)
 const { editingSong, openEditor, closeEditor, onLyricsSaved, saveStatus, withLyrics } =
   useOriginalLyricsEditor()
 let trigger: HTMLElement | null = null
@@ -71,7 +72,6 @@ watch(data, (value) => {
   moreLoading.value = false
   moreError.value = ''
   playing.value = null
-  lyricsSong.value = null
 })
 const songs = computed(() =>
   [
@@ -113,27 +113,21 @@ function playable(song: ExploredSong) {
   return /^[A-Za-z0-9_-]{11}$/.test(song.youtube_video_id ?? '')
 }
 function open(song: ExploredSong, event: MouseEvent) {
-  // While the panel is docked, other songs play there instead of in a dialog.
-  if (docked.value) {
-    docked.value = song
-    return
-  }
   trigger = event.currentTarget as HTMLElement
-  playing.value = song
-}
-function openLyrics(song: ExploredSong, event: MouseEvent) {
-  trigger = event.currentTarget as HTMLElement
-  lyricsSong.value = song
-}
-function closeLyrics() {
-  lyricsSong.value = null
-  nextTick(() => {
-    if (trigger?.isConnected) trigger.focus()
-  })
-}
-function listen(song: ExploredSong) {
-  lyricsSong.value = null
+  playing.value = null
+  dockedStart.value = 0
   docked.value = song
+}
+const openLyrics = open
+function expand(seconds: number) {
+  playingStart.value = seconds
+  playing.value = docked.value
+  docked.value = null
+}
+function minimize(seconds: number) {
+  dockedStart.value = seconds
+  docked.value = playing.value
+  playing.value = null
 }
 function close() {
   playing.value = null
@@ -311,14 +305,22 @@ function titleGloss(song: ExploredSong) {
           <p v-if="moreError" role="alert" class="mt-3 text-sm text-destructive">{{ moreError }}</p>
         </ResourceState>
       </div>
-      <OriginalLyricsPanel v-if="docked" :song="withLyrics(docked)" @close="docked = null" />
+      <OriginalLyricsPanel
+        v-if="docked"
+        :key="docked.key"
+        :song="withLyrics(docked)"
+        :start="dockedStart"
+        @close="docked = null"
+        @expand="expand"
+      />
     </div>
-    <SongVideoDialog :song="playing" @close="close" />
-    <OriginalLyricsDialog
-      :song="lyricsSong"
-      :can-listen="!!lyricsSong && playable(lyricsSong)"
-      @close="closeLyrics"
-      @listen="listen"
+    <SongVideoDialog
+      :song="playing && withLyrics(playing)"
+      :start="playingStart"
+      minimizable
+      lyrics-open
+      @close="close"
+      @minimize="minimize"
     />
     <OriginalLyricsEditor :song="editingSong" @close="closeEditor" @saved="onLyricsSaved" />
     <p role="status" class="sr-only">{{ saveStatus }}</p>

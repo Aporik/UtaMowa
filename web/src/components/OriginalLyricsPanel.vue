@@ -1,18 +1,22 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { X } from '@lucide/vue'
+import { computed, useTemplateRef } from 'vue'
+import { Maximize2, X } from '@lucide/vue'
 import type { ExploredSong } from '@/api/types'
 import { api } from '@/api/client'
 import { useResource } from '@/composables/useResource'
+import { useEmbedTime } from '@/composables/useEmbedTime'
 import { Button } from '@/components/ui/button'
 import LyricsLines from './LyricsLines.vue'
 import ResourceState from './ResourceState.vue'
 import TitleAnswersSection from './TitleAnswersSection.vue'
 
 // Player and lyrics docked beside the original-song list. It stays in view while the page
-// scrolls; the lyrics scroll inside the panel.
-const props = defineProps<{ song: ExploredSong }>()
-const emit = defineEmits<{ close: [] }>()
+// scrolls; the lyrics scroll inside the panel. `start` continues a song coming back from the
+// large player, and `expand` hands the current second to it.
+const props = defineProps<{ song: ExploredSong; start?: number }>()
+const emit = defineEmits<{ close: []; expand: [seconds: number] }>()
+const player = useTemplateRef<HTMLIFrameElement>('player')
+const { time } = useEmbedTime(player)
 const videoId = computed(() =>
   /^[A-Za-z0-9_-]{11}$/.test(props.song.youtube_video_id ?? '') ? props.song.youtube_video_id! : '',
 )
@@ -21,8 +25,10 @@ const embedUrl = computed(() => {
     autoplay: '1',
     playsinline: '1',
     rel: '0',
+    enablejsapi: '1',
     origin: window.location.origin,
   })
+  if (props.start && props.start >= 1) params.set('start', String(Math.floor(props.start)))
   return `https://www.youtube.com/embed/${videoId.value}?${params}`
 })
 const recordingId = computed(() => props.song.lyrics_recording_id ?? null)
@@ -43,12 +49,25 @@ const { data, loading, error, reload } = useResource(
         <h3>{{ song.title_ko || song.title }}</h3>
         <p>{{ song.artist_name }}</p>
       </div>
-      <Button variant="ghost" size="icon" aria-label="가사 패널 닫기" @click="emit('close')">
-        <X />
-      </Button>
+      <div class="flex flex-none items-center">
+        <Button
+          v-if="videoId"
+          variant="ghost"
+          size="icon"
+          aria-label="크게 보기"
+          title="크게 보기"
+          @click="emit('expand', time)"
+        >
+          <Maximize2 />
+        </Button>
+        <Button variant="ghost" size="icon" aria-label="가사 패널 닫기" @click="emit('close')">
+          <X />
+        </Button>
+      </div>
     </header>
     <div v-if="videoId" class="original-lyrics-panel-player">
       <iframe
+        ref="player"
         :key="videoId"
         :src="embedUrl"
         :title="`${song.title_ko || song.title} YouTube 재생`"

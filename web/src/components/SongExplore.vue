@@ -24,7 +24,7 @@ import ResourceState from '@/components/ResourceState.vue'
 import SongVideoDialog from '@/components/SongVideoDialog.vue'
 import ViewModeToggle from '@/components/ViewModeToggle.vue'
 import { listView } from '@/composables/preferences'
-import OriginalLyricsDialog from '@/components/OriginalLyricsDialog.vue'
+import OriginalLyricsPanel from '@/components/OriginalLyricsPanel.vue'
 import OriginalLyricsEditor from '@/components/OriginalLyricsEditor.vue'
 import { useOriginalLyricsEditor } from '@/composables/useOriginalLyricsEditor'
 import BroadcastPeriodFilter from '@/components/BroadcastPeriodFilter.vue'
@@ -193,24 +193,43 @@ const agencies = computed(() =>
 const { editingSong, openEditor, closeEditor, onLyricsSaved, saveStatus, withLyrics } =
   useOriginalLyricsEditor()
 const songs = computed(() => [...(data.value?.page.items ?? []), ...extra.value].map(withLyrics))
-const lyricsSong = shallowRef<ExploredSong | null>(null)
-let lyricsTrigger: HTMLElement | null = null
-function openLyrics(song: ExploredSong, event: MouseEvent) {
-  lyricsTrigger = event.currentTarget as HTMLElement
-  lyricsSong.value = song
-}
-function closeLyrics() {
-  lyricsSong.value = null
-  nextTick(() => {
-    if (lyricsTrigger?.isConnected) lyricsTrigger.focus()
-  })
-}
+// Originals open docked beside the list (player + lyrics), like the artist page; the panel can
+// expand into the large player and come back, keeping the playback second. Covers use the dialog.
+const docked = shallowRef<ExploredSong | null>(null)
+const dockedStart = ref(0)
 const playingSong = shallowRef<ExploredSong | null>(null)
+const playingStart = ref(0)
 let playerTrigger: HTMLElement | null = null
+function dock(song: ExploredSong, event: MouseEvent) {
+  playerTrigger = event.currentTarget as HTMLElement
+  playingSong.value = null
+  dockedStart.value = 0
+  docked.value = song
+}
 function openPlayer(song: ExploredSong, event: MouseEvent) {
   if (!videoUrl(song)) return
+  if (kind.value === 'original') return dock(song, event)
   playerTrigger = event.currentTarget as HTMLElement
+  playingStart.value = 0
   playingSong.value = song
+}
+const openLyrics = dock
+// A plain click on an original's thumbnail docks it; modified/middle clicks still open YouTube.
+function thumbClick(song: ExploredSong, event: MouseEvent) {
+  if (kind.value !== 'original' || event.button !== 0) return
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  dock(song, event)
+}
+function expand(seconds: number) {
+  playingStart.value = seconds
+  playingSong.value = docked.value
+  docked.value = null
+}
+function minimize(seconds: number) {
+  dockedStart.value = seconds
+  docked.value = playingSong.value
+  playingSong.value = null
 }
 function closePlayer() {
   playingSong.value = null
@@ -222,6 +241,7 @@ watch(
   [kind, agency, order, () => route.query.song_q, selectedArtists, period, musicFilters],
   () => {
     playingSong.value = null
+    docked.value = null
   },
 )
 async function loadMore() {
@@ -408,165 +428,184 @@ function videoUrl(song: ExploredSong) {
       등록된 발매곡 기준이며, 커버 여부가 확인되지 않은 곡이 포함될 수 있어요. 장르·분위기는 공식
       소개에서 확인된 곡부터 표시합니다. 각 분류 안에서는 하나라도 일치하는 곡을 찾습니다.
     </p>
-    <ResourceState
-      :loading="loading"
-      :error="error"
-      :empty="!songs.length"
-      title="조건에 맞는 곡이 없습니다"
-      @retry="reload"
-    >
-      <div
-        class="song-explore-list"
-        :class="{ 'as-cards': listView(`explore-${kind}`) === 'card' }"
-      >
-        <article v-for="(song, index) in songs" :key="song.key" class="song-explore-row">
-          <span class="song-rank">{{ index + 1 }}</span>
-          <a
-            v-if="videoUrl(song)"
-            :href="videoUrl(song)"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="song-explore-thumb"
-            :aria-label="`${song.title} YouTube에서 보기`"
+    <div class="original-songs-layout" :class="{ docked: !!docked }">
+      <div class="original-songs-list">
+        <ResourceState
+          :loading="loading"
+          :error="error"
+          :empty="!songs.length"
+          title="조건에 맞는 곡이 없습니다"
+          @retry="reload"
+        >
+          <div
+            class="song-explore-list"
+            :class="{ 'as-cards': listView(`explore-${kind}`) === 'card' }"
           >
-            <img
-              :src="`https://i.ytimg.com/vi/${song.youtube_video_id}/mqdefault.jpg`"
-              alt=""
-              loading="lazy"
-              width="320"
-              height="180"
-            />
-          </a>
-          <div v-else class="song-explore-thumb song-explore-placeholder">
-            <Music2 aria-hidden="true" />
-          </div>
-          <div class="song-explore-copy">
-            <h3>
-              <button
-                v-if="kind !== 'utawaku' && videoUrl(song)"
-                type="button"
-                class="song-title-button"
-                aria-haspopup="dialog"
-                @click="openPlayer(song, $event)"
-              >
-                {{ song.title_ko || song.title }}
-              </button>
-              <template v-else>{{ song.title_ko || song.title }}</template>
-            </h3>
-            <p v-if="song.title_ko">{{ song.title }}</p>
-            <p>{{ song.artist_name || '아티스트 미확인' }}</p>
-            <div v-if="kind === 'original'" class="mt-2 flex flex-wrap items-center gap-1.5">
-              <Badge
-                v-for="tag in song.genres ?? []"
-                :key="`genre-${tag}`"
-                variant="secondary"
-                aria-label="장르"
-              >
-                {{ tagLabel('genres', tag) }}
-              </Badge>
-              <Badge
-                v-for="tag in song.moods ?? []"
-                :key="`mood-${tag}`"
-                variant="outline"
-                aria-label="분위기"
-              >
-                {{ tagLabel('moods', tag) }}
-              </Badge>
-              <span
-                v-if="!song.genres?.length && !song.moods?.length"
-                class="text-xs text-muted-foreground"
-              >
-                미분류
-              </span>
+            <article v-for="(song, index) in songs" :key="song.key" class="song-explore-row">
+              <span class="song-rank">{{ index + 1 }}</span>
               <a
-                v-if="song.music_tag_sources?.length"
-                :href="song.music_tag_sources[0]?.source_url"
+                v-if="videoUrl(song)"
+                :href="videoUrl(song)"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="text-xs text-muted-foreground underline"
+                class="song-explore-thumb"
+                :aria-label="`${song.title} YouTube에서 보기`"
+                @click="thumbClick(song, $event)"
               >
-                분류 근거
+                <img
+                  :src="`https://i.ytimg.com/vi/${song.youtube_video_id}/mqdefault.jpg`"
+                  alt=""
+                  loading="lazy"
+                  width="320"
+                  height="180"
+                />
               </a>
-            </div>
-          </div>
-          <div class="song-explore-metric">
-            <strong>
-              {{
-                kind === 'utawaku'
-                  ? `${song.performance_count?.toLocaleString('ko-KR')}회`
-                  : song.view_count == null
-                    ? '—'
-                    : `${formatSubscribers(song.view_count)}회`
-              }}
-            </strong>
-            <span>
-              {{ kind === 'utawaku' ? `${song.artist_count}명의 아티스트` : 'YouTube 조회수' }}
-            </span>
-            <span v-if="kind !== 'utawaku' && song.published_at" :title="song.published_at">
-              {{ formatDate(song.published_at) }} 등록
-            </span>
-            <div v-if="kind === 'original'" class="flex flex-wrap justify-end gap-1">
-              <Button
-                v-if="song.lyrics_recording_id"
-                size="sm"
-                variant="outline"
-                aria-haspopup="dialog"
-                @click="openLyrics(song, $event)"
-              >
-                가사
+              <div v-else class="song-explore-thumb song-explore-placeholder">
+                <Music2 aria-hidden="true" />
+              </div>
+              <div class="song-explore-copy">
+                <h3>
+                  <button
+                    v-if="kind !== 'utawaku' && videoUrl(song)"
+                    type="button"
+                    class="song-title-button"
+                    aria-haspopup="dialog"
+                    @click="openPlayer(song, $event)"
+                  >
+                    {{ song.title_ko || song.title }}
+                  </button>
+                  <template v-else>{{ song.title_ko || song.title }}</template>
+                </h3>
+                <p v-if="song.title_ko">{{ song.title }}</p>
+                <p>{{ song.artist_name || '아티스트 미확인' }}</p>
+                <div v-if="kind === 'original'" class="mt-2 flex flex-wrap items-center gap-1.5">
+                  <Badge
+                    v-for="tag in song.genres ?? []"
+                    :key="`genre-${tag}`"
+                    variant="secondary"
+                    aria-label="장르"
+                  >
+                    {{ tagLabel('genres', tag) }}
+                  </Badge>
+                  <Badge
+                    v-for="tag in song.moods ?? []"
+                    :key="`mood-${tag}`"
+                    variant="outline"
+                    aria-label="분위기"
+                  >
+                    {{ tagLabel('moods', tag) }}
+                  </Badge>
+                  <span
+                    v-if="!song.genres?.length && !song.moods?.length"
+                    class="text-xs text-muted-foreground"
+                  >
+                    미분류
+                  </span>
+                  <a
+                    v-if="song.music_tag_sources?.length"
+                    :href="song.music_tag_sources[0]?.source_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-xs text-muted-foreground underline"
+                  >
+                    분류 근거
+                  </a>
+                </div>
+              </div>
+              <div class="song-explore-metric">
+                <strong>
+                  {{
+                    kind === 'utawaku'
+                      ? `${song.performance_count?.toLocaleString('ko-KR')}회`
+                      : song.view_count == null
+                        ? '—'
+                        : `${formatSubscribers(song.view_count)}회`
+                  }}
+                </strong>
+                <span>
+                  {{ kind === 'utawaku' ? `${song.artist_count}명의 아티스트` : 'YouTube 조회수' }}
+                </span>
+                <span v-if="kind !== 'utawaku' && song.published_at" :title="song.published_at">
+                  {{ formatDate(song.published_at) }} 등록
+                </span>
+                <div v-if="kind === 'original'" class="flex flex-wrap justify-end gap-1">
+                  <Button
+                    v-if="song.lyrics_recording_id"
+                    size="sm"
+                    variant="outline"
+                    aria-haspopup="dialog"
+                    @click="openLyrics(song, $event)"
+                  >
+                    가사
+                  </Button>
+                  <Button
+                    v-if="song.recording_id || song.lyrics_recording_id"
+                    size="sm"
+                    variant="ghost"
+                    aria-haspopup="dialog"
+                    @click="openEditor(song, $event)"
+                  >
+                    {{ song.lyrics_recording_id ? '가사 수정' : '가사 등록' }}
+                  </Button>
+                </div>
+              </div>
+              <Button v-if="kind === 'utawaku'" as-child variant="outline" size="sm">
+                <RouterLink
+                  :to="{
+                    path: '/search',
+                    query: {
+                      q: song.title,
+                      song_key: song.key,
+                      agency,
+                      artist_ids: selectedArtists.length ? selectedArtists : undefined,
+                    },
+                  }"
+                >
+                  리스트 열기
+                </RouterLink>
               </Button>
-              <Button
-                v-if="song.recording_id || song.lyrics_recording_id"
-                size="sm"
-                variant="ghost"
-                aria-haspopup="dialog"
-                @click="openEditor(song, $event)"
-              >
-                {{ song.lyrics_recording_id ? '가사 수정' : '가사 등록' }}
+              <Button v-else-if="videoUrl(song)" as-child variant="ghost" size="icon-sm">
+                <a
+                  :href="videoUrl(song)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :aria-label="`${song.title} YouTube에서 보기`"
+                >
+                  <ArrowUpRight />
+                </a>
               </Button>
-            </div>
+            </article>
           </div>
-          <Button v-if="kind === 'utawaku'" as-child variant="outline" size="sm">
-            <RouterLink
-              :to="{
-                path: '/search',
-                query: {
-                  q: song.title,
-                  song_key: song.key,
-                  agency,
-                  artist_ids: selectedArtists.length ? selectedArtists : undefined,
-                },
-              }"
-            >
-              리스트 열기
-            </RouterLink>
+          <Button
+            v-if="(data?.page.total ?? 0) > songs.length"
+            class="mx-auto mt-8 flex"
+            variant="outline"
+            :disabled="moreLoading"
+            @click="loadMore"
+          >
+            더보기
+            <ChevronDown data-icon="inline-end" />
           </Button>
-          <Button v-else-if="videoUrl(song)" as-child variant="ghost" size="icon-sm">
-            <a
-              :href="videoUrl(song)"
-              target="_blank"
-              rel="noopener noreferrer"
-              :aria-label="`${song.title} YouTube에서 보기`"
-            >
-              <ArrowUpRight />
-            </a>
-          </Button>
-        </article>
+          <p v-if="moreError" role="alert" class="mt-3 text-sm text-destructive">{{ moreError }}</p>
+        </ResourceState>
       </div>
-      <Button
-        v-if="(data?.page.total ?? 0) > songs.length"
-        class="mx-auto mt-8 flex"
-        variant="outline"
-        :disabled="moreLoading"
-        @click="loadMore"
-      >
-        더보기
-        <ChevronDown data-icon="inline-end" />
-      </Button>
-      <p v-if="moreError" role="alert" class="mt-3 text-sm text-destructive">{{ moreError }}</p>
-    </ResourceState>
-    <SongVideoDialog :song="playingSong" @close="closePlayer" />
-    <OriginalLyricsDialog :song="lyricsSong" :can-listen="false" @close="closeLyrics" />
+      <OriginalLyricsPanel
+        v-if="docked"
+        :key="docked.key"
+        :song="withLyrics(docked)"
+        :start="dockedStart"
+        @close="docked = null"
+        @expand="expand"
+      />
+    </div>
+    <SongVideoDialog
+      :song="playingSong && withLyrics(playingSong)"
+      :start="playingStart"
+      :minimizable="kind === 'original'"
+      :lyrics-open="kind === 'original'"
+      @close="closePlayer"
+      @minimize="minimize"
+    />
     <OriginalLyricsEditor :song="editingSong" @close="closeEditor" @saved="onLyricsSaved" />
     <p role="status" class="sr-only">{{ saveStatus }}</p>
   </section>

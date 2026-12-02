@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { ArrowUpRight, FileText } from '@lucide/vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+import { ArrowUpRight, FileText, Minimize2 } from '@lucide/vue'
 import type { ExploredSong } from '@/api/types'
 import { api } from '@/api/client'
 import { useResource } from '@/composables/useResource'
+import { useEmbedTime } from '@/composables/useEmbedTime'
 import { cn } from '@/lib/utils'
 import {
   Dialog,
@@ -17,8 +18,17 @@ import { Button } from '@/components/ui/button'
 import LyricsLines from './LyricsLines.vue'
 import ResourceState from './ResourceState.vue'
 
-const props = defineProps<{ song: ExploredSong | null }>()
-const emit = defineEmits<{ close: [] }>()
+// `minimizable` shows a button that hands the song (and its current second) back to a docked
+// player; `start` and `lyricsOpen` continue a song coming from there.
+const props = defineProps<{
+  song: ExploredSong | null
+  start?: number
+  minimizable?: boolean
+  lyricsOpen?: boolean
+}>()
+const emit = defineEmits<{ close: []; minimize: [seconds: number] }>()
+const player = useTemplateRef<HTMLIFrameElement>('player')
+const { time } = useEmbedTime(player)
 const videoId = computed(() =>
   /^[A-Za-z0-9_-]{11}$/.test(props.song?.youtube_video_id ?? '')
     ? props.song!.youtube_video_id!
@@ -30,8 +40,10 @@ const embedUrl = computed(() => {
     autoplay: '1',
     playsinline: '1',
     rel: '0',
+    enablejsapi: '1',
     origin: window.location.origin,
   })
+  if (props.start && props.start >= 1) params.set('start', String(Math.floor(props.start)))
   return `https://www.youtube.com/embed/${videoId.value}?${params}`
 })
 // Lyrics open beside the player; they scroll on their own while the video keeps playing.
@@ -40,8 +52,9 @@ const showLyrics = ref(false)
 watch(
   () => props.song?.key,
   () => {
-    showLyrics.value = false
+    showLyrics.value = Boolean(props.lyricsOpen && recordingId.value)
   },
+  { immediate: true },
 )
 const lyrics = useResource(
   (signal) =>
@@ -68,13 +81,25 @@ const lyrics = useResource(
         )
       "
     >
-      <DialogHeader class="p-6 pr-16">
+      <Button
+        v-if="minimizable && videoId"
+        variant="ghost"
+        size="icon"
+        class="absolute top-4 right-14 z-10"
+        aria-label="옆에 작게 보기"
+        title="옆에 작게 보기"
+        @click="emit('minimize', time)"
+      >
+        <Minimize2 />
+      </Button>
+      <DialogHeader :class="cn('p-6', minimizable ? 'pr-28' : 'pr-16')">
         <DialogTitle>{{ song?.title_ko || song?.title || '영상 재생' }}</DialogTitle>
         <DialogDescription>{{ song?.artist_name }}</DialogDescription>
       </DialogHeader>
       <div class="song-video-body">
         <div v-if="song && embedUrl" class="song-video-player">
           <iframe
+            ref="player"
             :key="videoId"
             :src="embedUrl"
             :title="`${song.title_ko || song.title} YouTube 재생`"

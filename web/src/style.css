@@ -5057,7 +5057,8 @@ div.result-count {
   display: block;
   margin-left: 0;
 }
-.original-songs-layout.docked .original-cards {
+.original-songs-layout.docked .original-cards,
+.original-songs-layout.docked .song-explore-list.as-cards {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
