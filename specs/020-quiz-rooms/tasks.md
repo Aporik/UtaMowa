@@ -41,5 +41,6 @@
 - [x] T014 맞힌 답 즉시 공개·효과음(FR-017, 2026-12-02): 스냅샷 `question.kinds`·`question.found[{kind,player,name,points,value,ko_translation?,ko_reading?}]`(채팅 방식), 제목·가수·연도 정답 시 `chat` 대신 `room` 스냅샷 방송. 웹 `QuizRoom.vue` 정답 칸·효과음 켜기/끄기, `web/src/lib/room-sounds.ts`(Web Audio 합성). [기록](../../docs/records/backend/quiz-rooms-artist-scope-2026-12-02.md)
 
 - [x] T015 베타 해제·운영 공개(FR-010 변경, 2026-12-02): `quiz_rooms_enabled` 기본 `True`, `web/server.mjs`는 `QUIZ_ROOMS_ENABLED=false`가 아니면 WebSocket 전달, 웹 라우터·게임 목록·게임 화면의 `import.meta.env.DEV` 조건과 베타 표시 제거. [기록](../../docs/records/backend/quiz-rooms-artist-scope-2026-12-02.md)
+- [x] T016 재생 맞추기·재생 실패 복구(FR-018, 2026-12-02): `web/src/components/RoomClipPlayer.vue`(플레이어 재사용·미리 불러 두기·위치 보정·멈춤/음소거 감지), `useQuizRoom.ts` 접속 직후 ping 5회. [기록](../../docs/records/backend/quiz-rooms-artist-scope-2026-12-02.md)
 
 로컬 실행: 백엔드 `.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000`, 웹 `cd web && npm run dev` → http://localhost:5174/games/room . 두 참가자 진행 확인 스크립트는 `websockets`로 `/api/quiz/rooms/ws`에 `create`·`join`·`settings`·`start` 순서로 보내면 된다([검증 기록](../../docs/records/backend/quiz-rooms-2026-12-01.md)).

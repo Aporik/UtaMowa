@@ -10,6 +10,8 @@ import {
 
 const TOKEN_PREFIX = 'utamowa-room:'
 const PING_MS = 20000
+/** Pings sent back to back after connecting; the quickest round trip sets the clock offset. */
+const SYNC_PINGS = 5
 const RETRY_MS = [1000, 2000, 4000, 8000, 8000]
 const CHAT_KEEP = 60
 
@@ -56,6 +58,7 @@ export function useQuizRoom(socketUrl: () => string = () => roomSocketUrl()) {
   let retryTimer: ReturnType<typeof setTimeout> | undefined
   let retries = 0
   let pingSentAt = 0
+  let syncPings = 0
   let bestRoundTrip = Number.POSITIVE_INFINITY
   let first: RoomClientMessage | null = null
   let name = ''
@@ -85,6 +88,11 @@ export function useQuizRoom(socketUrl: () => string = () => roomSocketUrl()) {
       if (roundTrip >= 0 && roundTrip <= bestRoundTrip) {
         bestRoundTrip = roundTrip
         offset.value = message.server_now - (pingSentAt + roundTrip / 2)
+      }
+      // A few quick exchanges right after connecting so everyone starts the clip together.
+      if (syncPings < SYNC_PINGS) {
+        syncPings++
+        ping()
       }
       return
     }
@@ -123,6 +131,7 @@ export function useQuizRoom(socketUrl: () => string = () => roomSocketUrl()) {
     ws.onopen = () => {
       status.value = 'open'
       if (first) send(first)
+      syncPings = 1
       ping()
       clearInterval(pingTimer)
       pingTimer = setInterval(ping, PING_MS)
