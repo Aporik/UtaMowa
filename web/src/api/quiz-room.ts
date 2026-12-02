@@ -41,8 +41,6 @@ export type RoomTarget = (typeof ROOM_TARGETS)[number]['value']
 export function roomSource(value: RoomSource | undefined) {
   return ROOM_SOURCES.find((s) => s.value === value) ?? ROOM_SOURCES[0]
 }
-/** Points for each correct pick in the choice mode */
-export const ROOM_CHOICE_POINTS = 100
 
 export interface RoomPool {
   total: number

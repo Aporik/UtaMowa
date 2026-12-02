@@ -28,7 +28,7 @@ import {
   ROOM_CHAT_MAX,
   ROOM_GROUPS,
   ROOM_MAX_ARTISTS,
-  ROOM_CHOICE_POINTS,
+  ROOM_BASE_POINTS,
   ROOM_PART_LABELS,
   ROOM_PART_POINTS,
   ROOM_SOURCES,
@@ -568,8 +568,9 @@ watch(
           </ToggleGroup>
           <p class="worldcup-hint">
             <template v-if="room.settings.mode === 'choice'">
-              보기 4개 중 하나를 골라요(한 번만). 시간이 끝나면 정답을 공개하고 맞힌 사람 모두
-              {{ ROOM_CHOICE_POINTS }}점을 얻어요.
+              보기 4개 중 하나를 고르고 확정해요(확정 전에는 바꿀 수 있어요). 맞히면
+              {{ ROOM_BASE_POINTS }}점에 빨리 확정할수록 최대 {{ ROOM_BASE_POINTS }}점을 더 얻어요.
+              모두 확정하거나 시간이 끝나면 정답을 공개해요.
             </template>
             <template v-else>
               채팅에 제목·가수·{{ source.year }}를 쳐서 맞혀요. 각각 가장 먼저 친 사람만 점수를 얻고

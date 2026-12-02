@@ -254,14 +254,18 @@ def test_choice_mode_reveals_when_everyone_has_picked(monkeypatch):
             assert all(p['answered'] for p in a_inbox.last()['room']['players'])
             reveal = a_inbox.last()['room']['reveal']
             assert reveal['correct'] == correct and len(reveal['results']) == 3
-            assert {r['player']: r['points'] for r in reveal['results']} == {
-                a.id: quiz_rooms.CHOICE_POINTS, b.id: quiz_rooms.CHOICE_POINTS,
-                c.id: quiz_rooms.CHOICE_POINTS if index == 0 else 0}
+            points = {r['player']: r['points'] for r in reveal['results']}
+            # Correct picks score 500 plus a speed bonus; confirmed right after the start, nearly all of it.
+            assert all(quiz_rooms.BASE_POINTS < points[p.id] <= quiz_rooms.BASE_POINTS + quiz_rooms.SPEED_POINTS
+                       for p in (a, b) + ((c,) if index == 0 else ()))
+            if index:
+                assert points[c.id] == 0
             assert a_inbox.last()['room']['chat'][-1]['text'].endswith(f'{3 if index == 0 else 2}명 정답')
             await hub.next(room, a)
         final = a_inbox.last()['room']
-        assert [(r['name'], r['score'], r['correct']) for r in final['ranking']] == [
-            ('a', 1000, 10), ('b', 1000, 10), ('c', 100, 1)]
+        ranking = [(r['name'], r['correct']) for r in final['ranking']]
+        assert sorted(ranking[:2]) == [('a', 10), ('b', 10)] and ranking[2] == ('c', 1)
+        assert all(9000 < r['score'] <= 10000 for r in final['ranking'][:2]) and 500 < final['ranking'][2]['score'] <= 1000
         if room.timer:
             room.timer.cancel()
     run(scenario())
@@ -371,6 +375,14 @@ def test_singer_target_setting_and_chat(monkeypatch):
         await hub.update_settings(room, host, dict(source='original'))  # back to originals: title again
         assert room.target == 'title'
     run(scenario())
+
+
+def test_choice_points_grow_with_speed():
+    points = quiz_rooms.Hub._choice_points
+    assert points(False, 0, 20) == 0
+    assert points(True, 0, 20) == 1000
+    assert points(True, 5000, 20) == 875 > points(True, 15000, 20) == 625
+    assert points(True, 21000, 20) == 500  # confirmed in the grace time: base points only
 
 
 def test_hanja_reading_is_accepted():

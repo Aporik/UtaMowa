@@ -39,7 +39,6 @@ COUNTS = tuple(range(10, 101, 10))  # 10..100 (2026-12-01 request)
 LISTEN = (10, 15, 20, 30)
 CHOICE_ONLY_LISTEN = (10,)  # too short to type a title: choice mode only (2026-12-02 request)
 MODES = ('chat', 'choice')
-CHOICE_POINTS = 100     # choice mode: every correct pick, judged when time runs out
 HINT_BEFORE_END = 5     # chat mode: show the reading's first consonants this many seconds before the end
 LEAD_MS = 4000          # time to load the player before everyone starts together
 GRACE_MS = 1500         # late answers allowed for network delay
@@ -427,6 +426,14 @@ class Hub:
         return None
 
     @staticmethod
+    def _choice_points(correct: bool, elapsed_ms: int, listen_seconds: int) -> int:
+        """Choice mode (2026-12-02 request): a correct pick scores like a chat title, more the sooner it
+        is confirmed; a wrong pick scores nothing."""
+        if not correct:
+            return 0
+        return BASE_POINTS + round(SPEED_POINTS * max(0.0, 1 - elapsed_ms / (listen_seconds * 1000)))
+
+    @staticmethod
     def _everyone_picked(room: Room) -> bool:
         """Choice mode: every connected player has confirmed a pick for the current question."""
         connected = [p for p in room.players.values() if p.connected]
@@ -451,8 +458,8 @@ class Hub:
             if elapsed > question['listen_seconds'] * 1000 + GRACE_MS:
                 raise RoomError('closed', '시간이 지났어요.')
             correct = choice == question['correct']
-            player.answers[index] = dict(choice=choice, correct=correct, points=CHOICE_POINTS if correct else 0,
-                                         ms=elapsed)
+            player.answers[index] = dict(choice=choice, correct=correct, points=self._choice_points(
+                correct, elapsed, question['listen_seconds']), ms=elapsed)
             everyone = self._everyone_picked(room)
         if everyone:
             await self._reveal(room, index)
