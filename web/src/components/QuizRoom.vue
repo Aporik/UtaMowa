@@ -335,6 +335,32 @@ watch(
   },
   { immediate: true },
 )
+// Countdown beeps (5..1) and a higher beep when the clip starts; a fanfare when the game starts.
+let fanfareAt = 0
+watch(
+  () => room.value?.state,
+  (state, previous) => {
+    if (state !== 'question' || room.value?.index !== 0) return
+    if (previous !== 'loading' && previous !== 'lobby' && previous !== 'finished') return
+    fanfareAt = Date.now()
+    if (soundOn.value) playRoomSound('start')
+  },
+)
+watch(
+  () => (countdown.value?.phase === 'ready' ? countdown.value.seconds : null),
+  (seconds, previous) => {
+    if (!soundOn.value || seconds == null || seconds === previous || seconds > 5) return
+    if (Date.now() - fanfareAt < 900) return // do not beep over the start fanfare
+    playRoomSound('tick')
+  },
+)
+watch(
+  () => countdown.value?.phase,
+  (phase, previous) => {
+    if (soundOn.value && previous === 'ready' && phase === 'listen' && !reveal.value)
+      playRoomSound('go')
+  },
+)
 let heardReveal = -1
 watch(
   () => (choiceMode.value && reveal.value ? room.value?.index : null),
@@ -489,6 +515,43 @@ watch(
       </div>
     </div>
     <p v-if="roomError" class="worldcup-pool" role="alert">{{ roomError }}</p>
+    <ol
+      v-if="room.state === 'question' || room.state === 'reveal'"
+      class="room-scorecards"
+      aria-label="점수"
+    >
+      <li
+        v-for="(player, rank) in scoreboard"
+        :key="player.id"
+        class="room-scorecard"
+        :class="{
+          me: player.id === me,
+          confirmed: choiceMode && !reveal && player.answered,
+          offline: !player.connected,
+        }"
+      >
+        <span class="room-scorecard-rank" aria-hidden="true">{{ rank + 1 }}</span>
+        <span class="room-scorecard-name">
+          <Crown v-if="player.id === room.host" class="room-crown" aria-label="방장" />
+          <span :class="nameClass(player.id)">{{ player.name }}</span>
+          <span v-if="player.id === me" class="room-scorecard-me">나</span>
+          <WifiOff v-if="!player.connected" class="room-offline-icon" aria-label="연결 끊김" />
+        </span>
+        <strong class="room-scorecard-score">
+          {{ player.score.toLocaleString() }}
+          <small>점</small>
+        </strong>
+        <span v-if="reveal && pointsOf(player.id)" class="room-scorecard-status gained">
+          +{{ pointsOf(player.id) }}
+        </span>
+        <span v-else-if="reveal" class="room-scorecard-status">+0</span>
+        <span v-else-if="choiceMode && player.answered" class="room-scorecard-status confirmed">
+          <Check aria-hidden="true" />
+          확정
+        </span>
+        <span v-else-if="choiceMode" class="room-scorecard-status waiting">고르는 중…</span>
+      </li>
+    </ol>
 
     <!-- Lobby -->
     <template v-if="room.state === 'lobby' || room.state === 'loading'">
@@ -835,6 +898,7 @@ watch(
           :listen-seconds="question.listen_seconds"
           :server-now="serverNow"
           :hidden="!reveal"
+          :countdown="countdown?.phase === 'ready' ? countdown.seconds : null"
         />
       </div>
 
@@ -1018,26 +1082,5 @@ watch(
       </form>
       <p v-if="chatNotice" class="room-chat-notice" role="status">{{ chatNotice }}</p>
     </div>
-
-    <ol
-      v-if="room.state === 'question' || room.state === 'reveal'"
-      class="room-scoreboard"
-      aria-label="점수"
-    >
-      <li v-for="player in scoreboard" :key="player.id" :class="{ me: player.id === me }">
-        <span class="room-score-name">
-          <Crown v-if="player.id === room.host" class="room-crown" aria-label="방장" />
-          <span :class="nameClass(player.id)">{{ player.name }}</span>
-          <WifiOff v-if="!player.connected" class="room-offline-icon" aria-label="연결 끊김" />
-        </span>
-        <span v-if="!reveal && choiceMode" class="quiz-muted">
-          {{ player.answered ? '골랐음' : '고르는 중' }}
-        </span>
-        <span v-else-if="reveal && pointsOf(player.id)" class="quiz-correct">
-          +{{ pointsOf(player.id) }}
-        </span>
-        <strong>{{ player.score }}점</strong>
-      </li>
-    </ol>
   </section>
 </template>

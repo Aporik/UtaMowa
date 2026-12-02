@@ -4250,6 +4250,149 @@ button.original-song-thumb {
   font-weight: 500;
   opacity: 0.7;
 }
+.room-scorecards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.room-scorecard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'rank name'
+    'rank score'
+    'rank status';
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+.room-scorecard.me {
+  border-color: var(--primary);
+}
+.room-scorecard.confirmed {
+  border-color: var(--quiz-correct);
+  background: color-mix(in oklab, var(--quiz-correct) 12%, var(--card));
+}
+.room-scorecard.offline {
+  opacity: 0.55;
+}
+.room-scorecard-rank {
+  grid-area: rank;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--muted);
+  font-size: 14px;
+  font-weight: 800;
+}
+.room-scorecard:first-child .room-scorecard-rank {
+  background: #d4a017;
+  color: #1a1300;
+}
+.room-scorecard-name {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.room-scorecard-me {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 11px;
+}
+.room-scorecard-score {
+  grid-area: score;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.room-scorecard-score small {
+  margin-left: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.7;
+}
+.room-scorecard-status {
+  grid-area: status;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted-foreground);
+}
+.room-scorecard-status svg {
+  width: 14px;
+  height: 14px;
+}
+.room-scorecard-status.confirmed,
+.room-scorecard-status.gained {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--quiz-correct);
+  color: #fff;
+}
+.room-scorecard-status.waiting {
+  font-weight: 500;
+}
+@media (max-width: 480px) {
+  .room-scorecards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .room-scorecard-score {
+    font-size: 20px;
+  }
+}
+@media (forced-colors: active) {
+  .room-scorecard.confirmed {
+    outline: 2px solid Highlight;
+  }
+}
+.room-countdown {
+  gap: 6px;
+}
+.room-countdown-number {
+  font-size: 88px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  animation: room-countdown-pop 900ms ease-out;
+}
+@keyframes room-countdown-pop {
+  from {
+    transform: scale(1.35);
+    opacity: 0.2;
+  }
+  30% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-countdown-number {
+    animation: none;
+  }
+}
 .room-prompt {
   display: flex;
   flex-wrap: wrap;

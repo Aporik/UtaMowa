@@ -20,6 +20,8 @@ const props = defineProps<{
   serverNow: () => number
   /** Cover the video while players are answering */
   hidden: boolean
+  /** Seconds until the clip starts (5..1), shown large on the cover */
+  countdown?: number | null
 }>()
 
 const SYNC_MS = 500
@@ -208,9 +210,13 @@ onBeforeUnmount(() => {
 <template>
   <div class="quiz-listen-media">
     <div ref="host" class="stream-player-host" />
-    <div v-if="hidden" class="quiz-listen-cover playing">
+    <div v-if="hidden && countdown" class="quiz-listen-cover room-countdown" aria-live="polite">
+      <span :key="countdown" class="room-countdown-number">{{ countdown }}</span>
+      <p>곧 시작해요</p>
+    </div>
+    <div v-else-if="hidden" class="quiz-listen-cover playing">
       <Headphones class="size-10" aria-hidden="true" />
-      <p>{{ listenSeconds }}초 동안 듣고 제목을 맞혀 보세요</p>
+      <p>{{ listenSeconds }}초 동안 듣고 맞혀 보세요</p>
       <span class="quiz-wave" aria-hidden="true">
         <i />
         <i />

@@ -2,7 +2,7 @@
 // Browsers only allow sound after the viewer has interacted with the page; in a room they have
 // already typed a name and clicked, so the context can start or resume.
 
-export type RoomSound = 'title' | 'part' | 'wrong'
+export type RoomSound = 'title' | 'part' | 'wrong' | 'tick' | 'go' | 'start'
 
 const NOTES: Record<RoomSound, { freq: number; at: number; length: number }[]> = {
   // Title: a rising major arpeggio
@@ -15,6 +15,16 @@ const NOTES: Record<RoomSound, { freq: number; at: number; length: number }[]> =
   part: [
     { freq: 1318.5, at: 0, length: 0.1 },
     { freq: 1760, at: 0.07, length: 0.22 },
+  ],
+  // Countdown before a clip: one short beep per second, then a higher one when it starts
+  tick: [{ freq: 880, at: 0, length: 0.09 }],
+  go: [{ freq: 1760, at: 0, length: 0.22 }],
+  // The game starts: a quick rising fanfare
+  start: [
+    { freq: 784, at: 0, length: 0.12 },
+    { freq: 1046.5, at: 0.1, length: 0.12 },
+    { freq: 1318.5, at: 0.2, length: 0.12 },
+    { freq: 1568, at: 0.3, length: 0.4 },
   ],
   // Choice mode, wrong pick: a soft low falling pair
   wrong: [
@@ -42,7 +52,7 @@ export function playRoomSound(sound: RoomSound, mine = false) {
     for (const note of NOTES[sound]) {
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
-      osc.type = sound === 'wrong' ? 'sine' : 'triangle'
+      osc.type = sound === 'wrong' || sound === 'tick' ? 'sine' : 'triangle'
       osc.frequency.value = note.freq
       const t = start + note.at
       gain.gain.setValueAtTime(0.0001, t)
