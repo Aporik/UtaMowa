@@ -69,6 +69,16 @@ def test_scope_mixes_groups_single_singers_and_others(monkeypatch):
                                        count=1)]
 
 
+def test_load_leaves_out_unplayable_videos(monkeypatch):
+    pool.clear_cache()
+    monkeypatch.setitem(pool._LOADERS, 'original', lambda session: list(SONGS))
+    monkeypatch.setattr(pool, 'unplayable_videos', lambda: frozenset({SONGS[0].video_id, SONGS[3].video_id}))
+    songs = pool.load(None, 'original', now=0)
+    assert len(songs) == len(SONGS) - 2 and SONGS[0] not in songs and SONGS[3] not in songs
+    assert len(pool.load(None, 'original', now=1, include_unplayable=True)) == len(SONGS)  # checker sees all
+    pool.clear_cache()
+
+
 def test_distractors_prefer_same_singer():
     answer = SONGS[1]
     picked = pool.distractors(answer, SONGS, random.Random(3))

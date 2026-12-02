@@ -1,0 +1,62 @@
+{
+ "note": "Room quiz clips the embedded player cannot play (KR). Written by scripts/check_quiz_room_playback.py.",
+ "checked_at": "2026-12-02T10:21:45+00:00",
+ "region": "KR",
+ "checked": 20575,
+ "items": {
+  "6uqrkvPy1M0": {
+   "reason": "region_blocked_kr",
+   "source": "utawaku",
+   "title": "【 睡眠導入歌枠 ⁞ Karaoke 】しっとりと静かな曲を中心に【Vol.90】 #初見歓迎 #Vsinger #Karaoke #歌枠",
+   "artist": "ネモ・テルミナス"
+  },
+  "BQFImSz9pWI": {
+   "reason": "not_embeddable",
+   "source": "cover",
+   "title": "Beyond the way",
+   "artist": "水瓶ミア"
+  },
+  "CL8DXRw6HNQ": {
+   "reason": "not_embeddable",
+   "source": "cover",
+   "title": "Fantastic future",
+   "artist": "鈴花いのり"
+  },
+  "NJDLuxh0e5Y": {
+   "reason": "region_blocked_kr",
+   "source": "utawaku",
+   "title": "【 #歌枠  】楽しく飲んで歌おう！かんぱ～い！ 🕊🧳【 #ネモ・テルミナス 】#Vsinger #新人Vtuber #Karaoke  #初見さん歓迎 #ROM専歓迎",
+   "artist": "ネモ・テルミナス"
+  },
+  "WQxD0-ZVWxg": {
+   "reason": "region_blocked_kr",
+   "source": "utawaku",
+   "title": "【 #歌枠  】ゲリラ！異世界旅人Vsinger、地球の歌を唄う🕊🧳【 #ネモ・テルミナス 】#Vsinger #新人Vtuber #Karaoke  #初見さん歓迎 #ROM専歓迎",
+   "artist": "ネモ・テルミナス"
+  },
+  "WffghPZDqx8": {
+   "reason": "age_restricted",
+   "source": "cover",
+   "title": "夜に駆ける",
+   "artist": "猫乃ユキノ"
+  },
+  "g8CPvPKk3QY": {
+   "reason": "region_blocked_kr",
+   "source": "utawaku",
+   "title": "【 #歌枠 】まったり歌うよ 🕊🧳 1曲聞いてって♪【 #ネモ・テルミナス 】#Vsinger #Vtuber #Karaoke #初見さん歓迎 #Shorts",
+   "artist": "ネモ・テルミナス"
+  },
+  "ko-qiE6EyfE": {
+   "reason": "region_blocked_kr",
+   "source": "utawaku",
+   "title": "【 #歌枠  】異世界旅人Vsinger、夜にささやかな歌を捧げる 🕊🧳【 #ネモ・テルミナス 】#Vsinger #新人Vtuber #Karaoke #初見さん歓迎 #ROM専歓迎",
+   "artist": "ネモ・テルミナス"
+  },
+  "qL2sisFhBNw": {
+   "reason": "region_blocked_kr",
+   "source": "utawaku",
+   "title": "【 歌枠 ⁞ Karaoke 】一緒に休もう。泣ける曲歌枠！【最高音質】 #初見歓迎 #歌枠 #Vsinger #Karaoke",
+   "artist": "ネモ・テルミナス"
+  }
+ }
+}

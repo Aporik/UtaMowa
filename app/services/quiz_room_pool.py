@@ -45,6 +45,9 @@ MIN_SONGS = 4
 INTRO_SECONDS = 15
 OUTRO_SECONDS = 10
 ANSWERS_FILE = Path(__file__).resolve().parents[1] / 'resources/quiz/original_title_answers.json'
+# Clips the embedded player cannot play (not embeddable, KR-blocked, age-restricted), checked with
+# scripts/check_quiz_room_playback.py; they are never asked.
+UNPLAYABLE_FILE = Path(__file__).resolve().parents[1] / 'resources/quiz/unplayable_videos.json'
 FUZZY_MIN_LENGTH = 5  # answers this long accept one typo
 SOURCES = ('original', 'cover', 'utawaku')
 UTAWAKU_PER_SONG = 6      # singers kept per song (one random stream each)
@@ -83,16 +86,33 @@ _cache: dict[str, tuple[float, list[Song]]] = {}
 _lock = Lock()
 
 
-def load(session, source: str = 'original', now: float | None = None) -> list[Song]:
+def load(session, source: str = 'original', now: float | None = None, include_unplayable: bool = False) -> list[Song]:
+    """Clips of one source, cached for TTL_SECONDS; unplayable videos are left out unless asked for."""
     now = time.monotonic() if now is None else now
     with _lock:
         cached = _cache.get(source)
-        if cached and now - cached[0] < TTL_SECONDS:
-            return cached[1]
-    songs = _LOADERS[source](session)
-    with _lock:
-        _cache[source] = (now, songs)
-    return songs
+    if cached and now - cached[0] < TTL_SECONDS:
+        songs = cached[1]
+    else:
+        songs = _LOADERS[source](session)
+        with _lock:
+            _cache[source] = (now, songs)
+    if include_unplayable:
+        return songs
+    blocked = unplayable_videos()
+    return [song for song in songs if song.video_id not in blocked] if blocked else songs
+
+
+@lru_cache(maxsize=2)
+def _load_unplayable(path: str, mtime: int) -> frozenset[str]:
+    return frozenset(json.loads(Path(path).read_text(encoding='utf-8')).get('items', {}))
+
+
+def unplayable_videos() -> frozenset[str]:
+    try:
+        return _load_unplayable(str(UNPLAYABLE_FILE), UNPLAYABLE_FILE.stat().st_mtime_ns)
+    except FileNotFoundError:
+        return frozenset()
 
 
 def _artists(session) -> dict[int, dict]:

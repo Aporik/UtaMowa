@@ -45,6 +45,7 @@ Re:AcT 신규 16개 채널의 과거 영상 수집 범위·진행 조회·재개
 | `apply_reviewed_legacy_setlists.py` | 사용자 결정 파일에 따른 예외 영상 검사·반영 (`--apply`) |
 | `backfill_performance_hosts.py` | 세트리스트 곡을 방송 대표 진행자의 임시 가창으로 연결 (`--apply`, 감사 기록) |
 | `link_performance_artists.py` | 원문 근거와 가창자를 명시한 manifest의 연결 검사. `--manifest FILE --output FILE`은 읽기 전용, `--apply`는 방송을 분할하지 않는 최대 1,000가창 배치로 관계·영수증·행별 근거를 함께 저장. 기존 크레딧·변경된 행은 보존하고 같은 manifest 재실행은 no-op. 채널 진행자로 자동 추론하지 않음. [2026-10-04 반영과 보류 범위](../docs/records/data/performance-artists-2026-10-04.md) |
+| `check_quiz_room_playback.py` | 같이 맞추기 출제 영상(오리지널·커버, 우타와꾸는 뽑힐 수 있는 방송 전체)의 임베드 재생 가능 여부를 YouTube API로 조회(읽기 전용, 50개당 1단위). `--write`는 `app/resources/quiz/unplayable_videos.json`을 바꾸고 출제에서 그 영상을 뺀다. DB는 바꾸지 않는다. [기록](../docs/records/backend/quiz-rooms-artist-scope-2026-12-02.md) |
 | `backfill_catalog_video_durations.py` | 새 카탈로그의 누락 영상 길이를 YouTube API로 조회 (`--fetch`)하고 검증된 값만 반영 (`--apply`) |
 | `apply_reviewed_duration_conflict.py` | 사용자 검수로 바로잡은 곡 시각과 API 영상 길이를 함께 반영 (`--apply`) |
 | `verify_legacy_setlist_import.py` | 새 카탈로그의 이관 건수·참조·예외 영상 읽기 전용 검증 |
