@@ -5112,3 +5112,130 @@ div.result-count {
   aspect-ratio: auto;
   height: 56px;
 }
+
+/* Continuous playback controls (PlaylistControls) beside the card/list switch. */
+.playlist-controls {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.playlist-play {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  transition: opacity var(--duration-fast);
+}
+.playlist-play svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+.playlist-play.active {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.playlist-play:disabled {
+  opacity: 0.4;
+}
+.playlist-play:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.result-count-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.playlist-starred {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.playlist-starred svg {
+  width: 14px;
+  height: 14px;
+  fill: #f5c518;
+  color: #f5c518;
+}
+.playlist-starred:disabled,
+.view-mode-toggle button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.playlist-starred:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Per-song star toggle. */
+.star-button {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  vertical-align: middle;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+}
+.star-button svg {
+  width: 16px;
+  height: 16px;
+}
+.star-button:hover {
+  color: var(--foreground);
+}
+.star-button[aria-pressed='true'] {
+  color: #f5c518;
+}
+.star-button[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.star-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.starrable-card {
+  position: relative;
+  min-width: 0;
+}
+.star-on-card {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  background: rgb(0 0 0 / 55%);
+  color: white;
+}
+.live-grid.as-list .star-on-card {
+  top: 14px;
+  right: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+
+/* Song exploration: star (left) and YouTube link (right) on one footer row. */
+.song-explore-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+@media (max-width: 768px) {
+  .song-explore-row > .song-explore-foot {
+    grid-column: 2 / -1;
+  }
+}

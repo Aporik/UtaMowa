@@ -14,9 +14,9 @@ import TitleAnswersSection from './TitleAnswersSection.vue'
 // scrolls; the lyrics scroll inside the panel. `start` continues a song coming back from the
 // large player, and `expand` hands the current second to it.
 const props = defineProps<{ song: ExploredSong; start?: number }>()
-const emit = defineEmits<{ close: []; expand: [seconds: number] }>()
+const emit = defineEmits<{ close: []; expand: [seconds: number]; ended: [] }>()
 const player = useTemplateRef<HTMLIFrameElement>('player')
-const { time } = useEmbedTime(player)
+const { time } = useEmbedTime(player, () => emit('ended'))
 const videoId = computed(() =>
   /^[A-Za-z0-9_-]{11}$/.test(props.song.youtube_video_id ?? '') ? props.song.youtube_video_id! : '',
 )

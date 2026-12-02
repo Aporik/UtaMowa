@@ -57,8 +57,10 @@ class CatalogRead:
                 if kwargs.get('genres') or kwargs.get('moods'):
                     raise
                 kwargs['music_tags'] = []
-            return with_title_answers(explore(self.repository.session, repository=self.repository, **kwargs))
-        return explore(self.repository.session, repository=self.repository, **kwargs)
+            page = with_title_answers(explore(self.repository.session, repository=self.repository, **kwargs))
+            return with_korean_names(self.repository.session, page, 'original')
+        page = explore(self.repository.session, repository=self.repository, **kwargs)
+        return with_korean_names(self.repository.session, page, kwargs.get('kind'))
     def song_performers(self, song_key, agency):
         from app.repositories.song_explore import performers
         return performers(self.repository, song_key, agency)
@@ -115,4 +117,47 @@ def with_title_answers(page):
         found = answers.get(item.get('recording_id')) or answers.get(item.get('lyrics_recording_id')) or {}
         item['title_translation_ko'] = found.get('ko_translation')
         item['title_reading_ko'] = found.get('ko_reading')
+    return page
+
+
+_title_index: tuple[float, dict] | None = None
+
+
+def _cover_title_index(session):
+    """Song titles for matching cover video titles (same matcher as recommendations), cached 10 min."""
+    global _title_index
+    import time
+    from app.repositories.utawaku_recommend import song_names
+    from app.services.cover_song_match import build_title_index
+    if _title_index is None or time.monotonic() - _title_index[0] > 600:
+        _title_index = (time.monotonic(), build_title_index(song_names(session)))
+    return _title_index[1]
+
+
+def with_korean_names(session, page, kind):
+    """Add `artist_name_ko` (singers' Korean names) and, for covers, `song_title_ko` (Korean title of the
+    song matched from the video title). Display only; nothing is stored."""
+    from sqlalchemy import text
+    items = page['items']
+    if kind not in ('cover', 'original') or not items or session is None:
+        return page
+    split = lambda value: [part for part in (value or '').split(' · ') if part]
+    names = {name for item in items for name in split(item.get('artist_name'))}
+    korean = dict(session.execute(text("""SELECT DISTINCT ON (name_native) name_native,name_ko FROM artists
+        WHERE name_native=ANY(:names) AND archived_at IS NULL AND name_ko IS NOT NULL
+        ORDER BY name_native,show_in_catalog DESC,id"""), {'names': list(names)}).all()) if names else {}
+    for item in items:
+        parts = split(item.get('artist_name'))
+        item['artist_name_ko'] = (' · '.join(korean.get(p, p) for p in parts)
+                                  if any(p in korean for p in parts) else None)
+    if kind == 'cover':
+        from app.services.cover_song_match import match_title
+        index = _cover_title_index(session)
+        matched = {item['key']: match_title(item['title'], index, exclude=split(item.get('artist_name')))
+                   for item in items}
+        ids = [sid for sid in matched.values() if sid]
+        titles = dict(session.execute(text("""SELECT id,title_ko FROM songs WHERE id=ANY(:ids)
+            AND title_ko IS NOT NULL"""), {'ids': ids}).all()) if ids else {}
+        for item in items:
+            item['song_title_ko'] = titles.get(matched[item['key']])
     return page

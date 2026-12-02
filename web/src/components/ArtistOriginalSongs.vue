@@ -28,6 +28,10 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import ResourceState from '@/components/ResourceState.vue'
 import SongVideoDialog from '@/components/SongVideoDialog.vue'
 import ViewModeToggle from '@/components/ViewModeToggle.vue'
+import PlaylistControls from '@/components/PlaylistControls.vue'
+import { usePlaylist } from '@/composables/usePlaylist'
+import StarButton from '@/components/StarButton.vue'
+import { isStarred, setStars } from '@/composables/preferences'
 import { listView } from '@/composables/preferences'
 import OriginalLyricsPanel from '@/components/OriginalLyricsPanel.vue'
 import OriginalLyricsEditor from '@/components/OriginalLyricsEditor.vue'
@@ -72,6 +76,7 @@ watch(data, (value) => {
   moreLoading.value = false
   moreError.value = ''
   playing.value = null
+  playlist.stop()
 })
 const songs = computed(() =>
   [
@@ -119,6 +124,48 @@ function open(song: ExploredSong, event: MouseEvent) {
   docked.value = song
 }
 const openLyrics = open
+// Continuous playback over the playable songs as currently searched and sorted; it plays in
+// whichever player (panel or large) is open and loads the next page when order mode runs out.
+const playlist = usePlaylist(
+  () => songs.value.filter(playable),
+  (song) => song.key,
+)
+const playableIds = computed(() => songs.value.filter(playable).map((s) => s.youtube_video_id!))
+const starredCount = computed(() => playableIds.value.filter(isStarred).length)
+const starredOnly = (song: ExploredSong) => isStarred(song.youtube_video_id)
+function startPlaylist(filter: ((song: ExploredSong) => boolean) | null = null) {
+  const first = playlist.start(filter)
+  if (!first) return
+  playing.value = null
+  dockedStart.value = 0
+  docked.value = first
+}
+async function playNext() {
+  const current = (docked.value ?? playing.value)?.key ?? null
+  let next = playlist.next(current)
+  if (
+    !next &&
+    playlist.active.value &&
+    playlist.mode.value === 'order' &&
+    data.value &&
+    nextOffset.value < data.value.total
+  ) {
+    await loadMore()
+    next = playlist.next(current)
+  }
+  if (!next) return playlist.stop()
+  if (playing.value) {
+    playingStart.value = 0
+    playing.value = next
+  } else {
+    dockedStart.value = 0
+    docked.value = next
+  }
+}
+function closeDocked() {
+  docked.value = null
+  playlist.stop()
+}
 function expand(seconds: number) {
   playingStart.value = seconds
   playing.value = docked.value
@@ -131,6 +178,7 @@ function minimize(seconds: number) {
 }
 function close() {
   playing.value = null
+  playlist.stop()
   nextTick(() => {
     if (trigger?.isConnected) trigger.focus()
   })
@@ -157,6 +205,18 @@ function titleGloss(song: ExploredSong) {
         <span v-if="data">{{ data.total.toLocaleString('ko-KR') }}곡</span>
       </h2>
       <div class="section-heading-tools">
+        <PlaylistControls
+          v-model:mode="playlist.mode.value"
+          :active="playlist.active.value"
+          :disabled="!songs.some(playable)"
+          :starred="starredCount"
+          :total="playableIds.length"
+          @play="startPlaylist()"
+          @play-starred="startPlaylist(starredOnly)"
+          @stop="playlist.stop"
+          @star-all="setStars(playableIds, true)"
+          @clear-stars="setStars(playableIds, false)"
+        />
         <ViewModeToggle section="artist-originals" label="오리지널 곡 보기 방식" />
         <Select v-model="order">
           <SelectTrigger class="w-40" aria-label="오리지널 곡 정렬"><SelectValue /></SelectTrigger>
@@ -247,6 +307,11 @@ function titleGloss(song: ExploredSong) {
                     {{ song.title_ko || song.title }}
                   </button>
                   <span v-else>{{ song.title_ko || song.title }}</span>
+                  <StarButton
+                    v-if="playable(song)"
+                    :video-id="song.youtube_video_id!"
+                    :title="song.title"
+                  />
                   <span v-if="titleGloss(song)" class="original-song-gloss">
                     {{ titleGloss(song) }}
                   </span>
@@ -310,8 +375,9 @@ function titleGloss(song: ExploredSong) {
         :key="docked.key"
         :song="withLyrics(docked)"
         :start="dockedStart"
-        @close="docked = null"
+        @close="closeDocked"
         @expand="expand"
+        @ended="playNext"
       />
     </div>
     <SongVideoDialog
@@ -321,6 +387,7 @@ function titleGloss(song: ExploredSong) {
       lyrics-open
       @close="close"
       @minimize="minimize"
+      @ended="playNext"
     />
     <OriginalLyricsEditor :song="editingSong" @close="closeEditor" @saved="onLyricsSaved" />
     <p role="status" class="sr-only">{{ saveStatus }}</p>

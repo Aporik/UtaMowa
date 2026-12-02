@@ -124,6 +124,10 @@ export interface ExploredSong {
   /** Originals: title quiz translation and Korean reading (unreviewed file data or edits). */
   title_translation_ko?: string | null
   title_reading_ko?: string | null
+  /** Covers and originals: singers' Korean names (original name where none), null when none */
+  artist_name_ko?: string | null
+  /** Covers: Korean title of the song matched from the video title */
+  song_title_ko?: string | null
 }
 export interface Statistics extends ReturnType<
   typeof import('@/lib/artist-statistics').artistStatistics

@@ -25,6 +25,10 @@ import SongVideoDialog from '@/components/SongVideoDialog.vue'
 import ViewModeToggle from '@/components/ViewModeToggle.vue'
 import { listView } from '@/composables/preferences'
 import OriginalLyricsPanel from '@/components/OriginalLyricsPanel.vue'
+import PlaylistControls from '@/components/PlaylistControls.vue'
+import { usePlaylist } from '@/composables/usePlaylist'
+import StarButton from '@/components/StarButton.vue'
+import { isStarred, setStars } from '@/composables/preferences'
 import OriginalLyricsEditor from '@/components/OriginalLyricsEditor.vue'
 import { useOriginalLyricsEditor } from '@/composables/useOriginalLyricsEditor'
 import BroadcastPeriodFilter from '@/components/BroadcastPeriodFilter.vue'
@@ -231,8 +235,69 @@ function minimize(seconds: number) {
   docked.value = playingSong.value
   playingSong.value = null
 }
+// Continuous playback (originals and covers) over the list as currently filtered and sorted:
+// originals continue in the docked panel or the large player, covers in the large player.
+const playlist = usePlaylist(
+  () => songs.value.filter((song) => videoUrl(song)),
+  (song) => song.key,
+)
+// Korean title beside the song name: the quiz translation/reading for originals, the matched
+// song's Korean title for covers. Values the card already shows are left out.
+function titleGloss(song: ExploredSong) {
+  const shown = new Set([song.title, song.title_ko].filter(Boolean))
+  const values =
+    kind.value === 'cover'
+      ? [song.song_title_ko]
+      : [song.title_translation_ko, song.title_reading_ko]
+  return values
+    .filter((v, i, all): v is string => !!v && !shown.has(v) && all.indexOf(v) === i)
+    .join(' · ')
+}
+const playableIds = computed(() =>
+  songs.value.filter((song) => videoUrl(song)).map((song) => song.youtube_video_id!),
+)
+const starredCount = computed(() => playableIds.value.filter(isStarred).length)
+const starredOnly = (song: ExploredSong) => isStarred(song.youtube_video_id)
+function startPlaylist(filter: ((song: ExploredSong) => boolean) | null = null) {
+  const first = playlist.start(filter)
+  if (!first) return
+  if (kind.value === 'original') {
+    playingSong.value = null
+    dockedStart.value = 0
+    docked.value = first
+  } else {
+    playingStart.value = 0
+    playingSong.value = first
+  }
+}
+async function playNext() {
+  const current = (docked.value ?? playingSong.value)?.key ?? null
+  let next = playlist.next(current)
+  if (
+    !next &&
+    playlist.active.value &&
+    playlist.mode.value === 'order' &&
+    (data.value?.page.total ?? 0) > songs.value.length
+  ) {
+    await loadMore()
+    next = playlist.next(current)
+  }
+  if (!next) return playlist.stop()
+  if (playingSong.value) {
+    playingStart.value = 0
+    playingSong.value = next
+  } else {
+    dockedStart.value = 0
+    docked.value = next
+  }
+}
+function closeDocked() {
+  docked.value = null
+  playlist.stop()
+}
 function closePlayer() {
   playingSong.value = null
+  playlist.stop()
   nextTick(() => {
     if (playerTrigger?.isConnected) playerTrigger.focus()
   })
@@ -242,6 +307,7 @@ watch(
   () => {
     playingSong.value = null
     docked.value = null
+    playlist.stop()
   },
 )
 async function loadMore() {
@@ -410,7 +476,22 @@ function videoUrl(song: ExploredSong) {
           }}{{ kind === 'cover' ? '개의 커버 영상' : '개의 곡' }} ·
           {{ kind === 'utawaku' ? '수집된 세트리스트 기준' : 'YouTube 조회수 · 미확인은 마지막' }}
         </p>
-        <ViewModeToggle :section="`explore-${kind}`" label="곡 목록 보기 방식" />
+        <div class="result-count-tools">
+          <PlaylistControls
+            v-if="kind !== 'utawaku'"
+            v-model:mode="playlist.mode.value"
+            :active="playlist.active.value"
+            :disabled="!songs.some((song) => videoUrl(song))"
+            :starred="starredCount"
+            :total="playableIds.length"
+            @play="startPlaylist()"
+            @play-starred="startPlaylist(starredOnly)"
+            @stop="playlist.stop"
+            @star-all="setStars(playableIds, true)"
+            @clear-stars="setStars(playableIds, false)"
+          />
+          <ViewModeToggle :section="`explore-${kind}`" label="곡 목록 보기 방식" />
+        </div>
       </div>
     </div>
     <p v-if="artistsError" role="alert" class="mb-4 text-sm text-destructive">
@@ -475,9 +556,17 @@ function videoUrl(song: ExploredSong) {
                     {{ song.title_ko || song.title }}
                   </button>
                   <template v-else>{{ song.title_ko || song.title }}</template>
+                  <span v-if="titleGloss(song)" class="original-song-gloss">
+                    {{ titleGloss(song) }}
+                  </span>
                 </h3>
                 <p v-if="song.title_ko">{{ song.title }}</p>
-                <p>{{ song.artist_name || '아티스트 미확인' }}</p>
+                <p>
+                  {{ song.artist_name || '아티스트 미확인' }}
+                  <template v-if="song.artist_name_ko && song.artist_name_ko !== song.artist_name">
+                    ({{ song.artist_name_ko }})
+                  </template>
+                </p>
                 <div v-if="kind === 'original'" class="mt-2 flex flex-wrap items-center gap-1.5">
                   <Badge
                     v-for="tag in song.genres ?? []"
@@ -564,16 +653,19 @@ function videoUrl(song: ExploredSong) {
                   리스트 열기
                 </RouterLink>
               </Button>
-              <Button v-else-if="videoUrl(song)" as-child variant="ghost" size="icon-sm">
-                <a
-                  :href="videoUrl(song)"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  :aria-label="`${song.title} YouTube에서 보기`"
-                >
-                  <ArrowUpRight />
-                </a>
-              </Button>
+              <div v-else-if="videoUrl(song)" class="song-explore-foot">
+                <StarButton :video-id="song.youtube_video_id!" :title="song.title" />
+                <Button as-child variant="ghost" size="icon-sm">
+                  <a
+                    :href="videoUrl(song)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    :aria-label="`${song.title} YouTube에서 보기`"
+                  >
+                    <ArrowUpRight />
+                  </a>
+                </Button>
+              </div>
             </article>
           </div>
           <Button
@@ -594,7 +686,8 @@ function videoUrl(song: ExploredSong) {
         :key="docked.key"
         :song="withLyrics(docked)"
         :start="dockedStart"
-        @close="docked = null"
+        @close="closeDocked"
+        @ended="playNext"
         @expand="expand"
       />
     </div>
@@ -605,6 +698,7 @@ function videoUrl(song: ExploredSong) {
       :lyrics-open="kind === 'original'"
       @close="closePlayer"
       @minimize="minimize"
+      @ended="playNext"
     />
     <OriginalLyricsEditor :song="editingSong" @close="closeEditor" @saved="onLyricsSaved" />
     <p role="status" class="sr-only">{{ saveStatus }}</p>

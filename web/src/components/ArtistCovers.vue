@@ -17,14 +17,17 @@ import ResourceState from '@/components/ResourceState.vue'
 import CoverCard from '@/components/CoverCard.vue'
 import SongVideoDialog from '@/components/SongVideoDialog.vue'
 import ViewModeToggle from '@/components/ViewModeToggle.vue'
+import PlaylistControls from '@/components/PlaylistControls.vue'
+import { usePlaylist } from '@/composables/usePlaylist'
+import StarButton from '@/components/StarButton.vue'
+import { isStarred, setStars } from '@/composables/preferences'
 import { listView } from '@/composables/preferences'
 const props = defineProps<{ artistId: number; artistName?: string }>()
 // Covers play in the same in-page dialog as original songs.
 const playing = shallowRef<ExploredSong | null>(null)
 let trigger: HTMLElement | null = null
-function play(cover: Cover, from: HTMLElement) {
-  trigger = from
-  playing.value = {
+function asSong(cover: Cover): ExploredSong {
+  return {
     key: `cover:${cover.id}`,
     title: cover.title,
     title_ko: null,
@@ -39,8 +42,13 @@ function play(cover: Cover, from: HTMLElement) {
     published_at: cover.published_at,
   }
 }
+function play(cover: Cover, from: HTMLElement) {
+  trigger = from
+  playing.value = asSong(cover)
+}
 function close() {
   playing.value = null
+  playlist.stop()
   nextTick(() => {
     if (trigger?.isConnected) trigger.focus()
   })
@@ -59,9 +67,38 @@ watch(data, () => {
   extra.value = []
   moreLoading.value = false
   moreError.value = ''
+  playlist.stop()
 })
 onScopeDispose(() => controller?.abort())
 const covers = computed(() => [...(data.value?.items ?? []), ...extra.value])
+// Continuous playback over the covers as currently sorted, in the same dialog.
+const playable = (cover: Cover) => /^[A-Za-z0-9_-]{11}$/.test(cover.youtube_video_id)
+const playlist = usePlaylist(
+  () => covers.value.filter(playable),
+  (cover) => `cover:${cover.id}`,
+)
+const playableIds = computed(() => covers.value.filter(playable).map((c) => c.youtube_video_id))
+const starredCount = computed(() => playableIds.value.filter(isStarred).length)
+const starredOnly = (cover: Cover) => isStarred(cover.youtube_video_id)
+function startPlaylist(filter: ((cover: Cover) => boolean) | null = null) {
+  const first = playlist.start(filter)
+  if (first) playing.value = asSong(first)
+}
+async function playNext() {
+  const current = playing.value?.key ?? null
+  let next = playlist.next(current)
+  if (
+    !next &&
+    playlist.active.value &&
+    playlist.mode.value === 'order' &&
+    (data.value?.total ?? 0) > covers.value.length
+  ) {
+    await loadMore()
+    next = playlist.next(current)
+  }
+  if (next) playing.value = asSong(next)
+  else playlist.stop()
+}
 async function loadMore() {
   if (moreLoading.value) return
   const current = data.value
@@ -90,6 +127,18 @@ async function loadMore() {
         <span v-if="data">{{ data.total }}개</span>
       </h2>
       <div class="section-heading-tools">
+        <PlaylistControls
+          v-model:mode="playlist.mode.value"
+          :active="playlist.active.value"
+          :disabled="!covers.some(playable)"
+          :starred="starredCount"
+          :total="playableIds.length"
+          @play="startPlaylist()"
+          @play-starred="startPlaylist(starredOnly)"
+          @stop="playlist.stop"
+          @star-all="setStars(playableIds, true)"
+          @clear-stars="setStars(playableIds, false)"
+        />
         <ViewModeToggle section="artist-covers" label="커버 영상 보기 방식" />
         <Select v-model="order">
           <SelectTrigger class="w-40" aria-label="커버 영상 정렬"><SelectValue /></SelectTrigger>
@@ -111,7 +160,15 @@ async function loadMore() {
       @retry="reload"
     >
       <div class="live-grid" :class="{ 'as-list': listView('artist-covers') === 'list' }">
-        <CoverCard v-for="cover in covers" :key="cover.id" :cover="cover" @play="play" />
+        <div v-for="cover in covers" :key="cover.id" class="starrable-card">
+          <CoverCard :cover="cover" @play="play" />
+          <StarButton
+            v-if="playable(cover)"
+            class="star-on-card"
+            :video-id="cover.youtube_video_id"
+            :title="cover.title"
+          />
+        </div>
       </div>
       <Button
         v-if="(data?.total ?? 0) > covers.length"
@@ -125,6 +182,6 @@ async function loadMore() {
       </Button>
       <p v-if="moreError" role="alert" class="text-sm text-destructive mt-3">{{ moreError }}</p>
     </ResourceState>
-    <SongVideoDialog :song="playing" @close="close" />
+    <SongVideoDialog :song="playing" @close="close" @ended="playNext" />
   </section>
 </template>

@@ -68,6 +68,29 @@ export function listView(section: ListViewSection): ListView {
 export function chooseListView(section: ListViewSection, view: ListView) {
   listViewChoices.value = { ...listViewChoices.value, [section]: view }
 }
+// Starred songs (YouTube video IDs) for "별표만 재생"; the same video is starred everywhere it is listed.
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/
+export const starredVideos = ref<string[]>(
+  read<string[]>(
+    'starred-videos',
+    [],
+    (v) => Array.isArray(v) && v.every((id) => VIDEO_ID.test(String(id))),
+  ),
+)
+export function isStarred(videoId: string | null | undefined) {
+  return !!videoId && starredVideos.value.includes(videoId)
+}
+export function toggleStar(videoId: string) {
+  starredVideos.value = isStarred(videoId)
+    ? starredVideos.value.filter((id) => id !== videoId)
+    : [...starredVideos.value, videoId]
+}
+export function setStars(videoIds: string[], starred: boolean) {
+  const ids = new Set(videoIds.filter((id) => VIDEO_ID.test(id)))
+  starredVideos.value = starred
+    ? [...new Set([...starredVideos.value, ...ids])]
+    : starredVideos.value.filter((id) => !ids.has(id))
+}
 export const statusMessage = ref('')
 let announceTimer: ReturnType<typeof setTimeout>
 export function announce(message: string) {
@@ -95,6 +118,7 @@ watch(favoriteIds, (v) => save(favoriteKey, v), { deep: true })
 watch(calendarScope, (v) => save('calendar-scope', v))
 watch(calendarView, (v) => save('calendar-view', v))
 watch(listViewChoices, (v) => save('list-view-choices', v), { deep: true })
+watch(starredVideos, (v) => save('starred-videos', v))
 const media = window.matchMedia('(prefers-color-scheme: dark)')
 function applyTheme() {
   const dark = theme.value === 'dark' || (theme.value === 'system' && media.matches)

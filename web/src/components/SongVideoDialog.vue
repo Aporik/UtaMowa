@@ -26,9 +26,9 @@ const props = defineProps<{
   minimizable?: boolean
   lyricsOpen?: boolean
 }>()
-const emit = defineEmits<{ close: []; minimize: [seconds: number] }>()
+const emit = defineEmits<{ close: []; minimize: [seconds: number]; ended: [] }>()
 const player = useTemplateRef<HTMLIFrameElement>('player')
-const { time } = useEmbedTime(player)
+const { time } = useEmbedTime(player, () => emit('ended'))
 const videoId = computed(() =>
   /^[A-Za-z0-9_-]{11}$/.test(props.song?.youtube_video_id ?? '')
     ? props.song!.youtube_video_id!
