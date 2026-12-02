@@ -27,3 +27,5 @@ class SongExploreRead(BaseModel):
     published_at: datetime | None = None
     recording_id: int | None = Field(default=None, description='오리지널 곡을 대표하는 녹음 ID')
     lyrics_recording_id: int | None = Field(default=None, description='오리지널 곡: 가사가 등록된 녹음 ID. 없으면 null')
+    title_translation_ko: str | None = Field(default=None, description='오리지널 곡: 같이 맞추기 정답의 제목 한국어 번역(검수 전 자료 또는 편집본)')
+    title_reading_ko: str | None = Field(default=None, description='오리지널 곡: 같이 맞추기 정답의 제목 한글 독음')

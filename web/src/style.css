@@ -3695,6 +3695,63 @@ button.original-song-thumb {
   overscroll-behavior: contain;
   padding: 4px 16px 8px;
 }
+.original-song-gloss {
+  margin-left: 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400;
+}
+.title-answers {
+  margin-top: 16px;
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.title-answers-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.title-answers-head h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.title-answers-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+.title-answers-note {
+  color: var(--muted-foreground);
+}
+.title-answers-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+}
+.title-answers-list dt {
+  color: var(--muted-foreground);
+}
+.title-answers-list dd {
+  overflow-wrap: anywhere;
+}
+.title-answers-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.title-answers-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
 .lyric-line.lyric-gap {
   margin-bottom: 0;
   min-height: 0.6em;
@@ -4907,4 +4964,150 @@ button.original-song-thumb {
   .game-entry-card:focus-within .game-entry-icon {
     transform: none;
   }
+}
+
+/* Card/list view switch (ViewModeToggle) and the alternate layouts it selects. */
+.view-mode-toggle {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.view-mode-toggle button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  transition: background-color var(--duration-fast), color var(--duration-fast);
+}
+.view-mode-toggle button svg {
+  width: 16px;
+  height: 16px;
+}
+.view-mode-toggle button[aria-pressed='true'] {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.view-mode-toggle button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.section-heading-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+div.result-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Lives and covers as a list: small thumbnail beside the title. */
+.live-grid.as-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.live-grid.as-list .live-card {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: 16px;
+  align-items: start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.live-grid.as-list .live-thumb {
+  grid-row: 1 / span 2;
+}
+.live-grid.as-list .live-card h3 {
+  margin-top: 2px;
+}
+.live-grid.as-list .live-thumb [data-slot='badge'] {
+  right: 6px;
+  bottom: 6px;
+}
+
+/* Original songs as cards: thumbnail on top, three per row. */
+.original-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.original-cards .original-song-item {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px;
+}
+.original-cards .original-song-thumb {
+  width: 100%;
+  flex: none;
+}
+.original-cards .original-song-views {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.original-cards .original-song-gloss {
+  display: block;
+  margin-left: 0;
+}
+.original-songs-layout.docked .original-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Song exploration as cards. */
+.song-explore-list.as-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.song-explore-list.as-cards .song-explore-row {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+}
+.song-explore-list.as-cards .song-rank {
+  display: none;
+}
+.song-explore-list.as-cards .song-explore-metric {
+  grid-column: auto;
+  align-items: flex-start;
+}
+.song-explore-list.as-cards .song-explore-metric > div {
+  justify-content: flex-start;
+}
+.song-explore-list.as-cards .song-explore-row > [data-slot='button'] {
+  grid-column: auto;
+  grid-row: auto;
+  justify-self: start;
+}
+@media (max-width: 900px) {
+  .original-cards,
+  .song-explore-list.as-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .live-grid.as-list .live-card {
+    grid-template-columns: 112px minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .original-cards,
+  .original-songs-layout.docked .original-cards,
+  .song-explore-list.as-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.song-explore-list.as-cards .song-explore-placeholder {
+  aspect-ratio: auto;
+  height: 56px;
 }

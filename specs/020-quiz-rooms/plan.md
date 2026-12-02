@@ -6,3 +6,10 @@
 - 운영 구성: API는 `python -m app.runtime`의 uvicorn 프로세스 하나라 메모리 방 상태로 충분하다. 프론트 서비스의 `server.mjs`가 `upgrade` 요청 중 `/api/quiz/rooms/ws`만 백엔드로 넘기고 `X-API-Key`를 붙인다. 개발 서버는 Vite 프록시 `ws: true`.
 - 프론트: `web/src/composables/useQuizRoom.ts`(연결·재연결 최대 5회·20초 ping·서버 시계 차이 추정·재접속 토큰 sessionStorage), `web/src/components/QuizRoom.vue`(입장·로비·문제·공개·결과, 모든 화면 아래 채팅. 휴대폰에서는 입력창이 하단 메뉴 위에 고정), `web/src/components/RoomClipPlayer.vue`(YouTube IFrame API로 `play_at`에 맞춰 seek·재생, 자동 재생이 막히면 버튼 제공). 퀴즈 페이지의 세 번째 탭이며 초대 링크는 `/quiz?view=room&room=코드`.
 - 비용: 영상은 각 브라우저가 YouTube에서 직접 받으므로 서버 트래픽은 작은 JSON 메시지뿐이다.
+
+## 정답 편집(FR-015, 2026-12-02)
+
+- 저장: `quiz_title_answers`(010). 사람이 고친 녹음만 행이 생긴다. 기본 자료는 `app/resources/quiz/original_title_answers.json` 그대로이며 출제 시 `quiz_room_pool.title_answers()`가 파일 위에 편집본을 덮는다(`app/services/quiz_title_answers.py`).
+- 배포 순서: `catalog_session.SUPPORTED_REVISIONS`가 009·010을 모두 허용하는 코드를 먼저 배포한 뒤 010을 적용한다. 미적용 DB에서는 조회가 파일 자료로 동작하고 저장만 503이다.
+- API: `GET /api/recordings/{id}/title-answers`(읽기 세션), `PUT`(가사와 같은 `X-Lyrics-Editor-Key`). 응답은 정답을 가진 녹음의 ID·제목·`version`(편집 전 null)·`edited`와 다섯 필드.
+- 화면: `OriginalLyricsPanel` 아래 `TitleAnswersSection`. 별칭은 줄마다 하나.

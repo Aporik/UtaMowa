@@ -11,7 +11,8 @@ Nothing is written; each list is cached in process memory for 10 minutes.
 
 In the chat mode players type the title in the room chat; the choice mode also gets four options. Accepted answers per recording come from
 `app/resources/quiz/original_title_answers.json` (clean title, Korean translation and reading, aliases;
-unreviewed model-written data used only for judging). Songs without that data are asked only when their
+unreviewed model-written data used only for judging), with hand edits in `quiz_title_answers` (revision 010)
+replacing the same recordings; see app/services/quiz_title_answers.py. Songs without that data are asked only when their
 title can be typed as is (no kana or kanji).
 """
 from __future__ import annotations
@@ -273,12 +274,23 @@ def _load_answers(path: str, mtime: int) -> dict[int, dict]:
     return {int(key): value for key, value in data['items'].items()}
 
 
-def title_answers() -> dict[int, dict]:
+def file_title_answers() -> dict[int, dict]:
     try:
         return _load_answers(str(ANSWERS_FILE), ANSWERS_FILE.stat().st_mtime_ns)
     except FileNotFoundError:
         logger.error('Quiz title answers are missing from the application resources')
         return {}
+
+
+def title_answers() -> dict[int, dict]:
+    """Resource file answers with hand edits (`quiz_title_answers`) replacing the same recordings."""
+    from app.services import quiz_title_answers
+    return quiz_title_answers.merged(file_title_answers(), quiz_title_answers.edited_answers())
+
+
+def clear_cache() -> None:
+    with _lock:
+        _cache.clear()
 
 
 _UNTYPEABLE = re.compile('[぀-ヿ㐀-鿿豈-﫿]')  # hiragana, katakana, kanji

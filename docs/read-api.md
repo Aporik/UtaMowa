@@ -49,12 +49,16 @@ API는 기본 8000, 프론트는 http://localhost:5174 이다. `web/.env.local`�
 | GET /albums/{id} | 앨범과 디스크/트랙 순 수록 녹음, 가사 존재 여부, `youtube_url`(연결된 공개/일부 공개 영상만, 없으면 null). 아티스트 기준이 없으므로 `is_primary`는 null |
 | GET /recordings/{id}/lyrics | 해당 녹음의 가사·번역·독음과 출처 URL, 수정에 쓰는 `version`. [가사 등록](original-lyrics.md) |
 | PUT /recordings/{id}/lyrics | 편집 키가 일치할 때 활성 오리지널 녹음의 가사를 저장한다. [가사 등록](original-lyrics.md) |
+| GET /recordings/{id}/title-answers | 같이 맞추기 정답(꼬리표 뺀 제목·번역·독음·한자음·별칭). 같은 곡이면 정답을 가진 녹음 기준으로 반환한다. 편집 전은 검수 전 파일 자료(`version` null, `edited` false). [같이 맞추기](../specs/020-quiz-rooms/spec.md) FR-015 |
+| PUT /recordings/{id}/title-answers | 가사 편집 키가 일치할 때 정답을 저장한다(migration 010 필요) |
 
-곡 탐색의 오리지널 항목은 대표 녹음인 `recording_id`와 활성 가사가 연결된 `lyrics_recording_id`를 반환한다. 같은 영상의 녹음이 묶인 경우 각각의 조건에 맞는 가장 작은 ID를 사용한다.
+곡 탐색의 오리지널 항목은 대표 녹음인 `recording_id`와 활성 가사가 연결된 `lyrics_recording_id`를 반환한다. `title_translation_ko`·`title_reading_ko`는 같은 녹음(없으면 가사 녹음)의 같이 맞추기 정답 번역·독음이다(검수 전 파일 자료 또는 편집본, 없으면 null, 2026-12-02). 같은 영상의 녹음이 묶인 경우 각각의 조건에 맞는 가장 작은 ID를 사용한다.
 
 곡 탐색의 `agency_names`는 소속사 이름을 반복해 전달하는 필터다. 하나라도 일치하는 소속사의 곡을 기존 그룹화·페이지 기준으로 반환한다. `agency`의 기본값인 `all`과 함께 사용하며 특정 단일 소속사 필터와 함께 보내면 422다.
 
 가사 저장은 `version`(등록은 `null`, 수정은 최근 조회 번호), `original_lyrics`, 선택 필드 `translation_ko`·`pronunciation_ko`·`lyrics_source_url`을 받으며 가사 조회와 같은 모양의 응답을 반환한다. 편집 키 불일치는 403, 대상 녹음 없음은 404, 버전 충돌이나 보관 가사는 409, 입력 오류는 422, 편집 키 미설정 또는 DB 장애는 503이다. 같은 내용의 재요청은 기존 저장 결과를 반환한다.
+
+정답 저장은 `version`(편집본이 없으면 `null`)과 선택 필드 `clean_title`·`ko_translation`·`ko_reading`·`ko_hanja`(각 300자, 공백 정리, 빈 값은 null)·`aliases`(최대 20개, 중복 제거)를 받고 조회와 같은 모양을 반환한다. 편집 키 오류는 가사와 같이 401/403/503, 녹음 없음 404, 버전 충돌 409, 입력 오류 422, 010 미적용이나 DB 장애는 503이다.
 
 ## 검색
 

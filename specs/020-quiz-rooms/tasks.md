@@ -10,6 +10,8 @@
 - [x] T013 FR-011 4지선다 방식 추가(방장 선택, 시간 종료 후 맞힌 사람 모두 100점, 정답 채팅 차단)와 참가자 이름 색. 2026-12-01 [기록](../../docs/records/backend/quiz-rooms-chat-2026-12-01.md)
 - [x] T014 FR-012 채팅 방식 초성 힌트(남은 5초, 아무도 못 맞혔을 때). 2026-12-01 [기록](../../docs/records/backend/quiz-rooms-chat-2026-12-01.md)
 - [x] T015 FR-013 채팅 방식 부분 점수(가수 이름 200점, MV 공개 연도 300점)와 한자 제목의 한국 한자음 정답. 2026-12-01 [기록](../../docs/records/backend/quiz-rooms-chat-2026-12-01.md)
+- [x] T017 FR-015 정답 편집: migration 010 `quiz_title_answers`, `GET/PUT /api/recordings/{id}/title-answers`, 출제 시 파일 자료 + 편집본 병합, 가사 패널 "맞추기 정답" 편집 화면과 테스트(`tests/test_quiz_title_answers.py`). 2026-12-02 로컬 구현 [기록](../../docs/records/backend/quiz-title-answers-edit-2026-12-02.md)
+- [ ] T018 010을 지원하는 코드 배포 후 운영 DB에 migration 010 적용, 배포 환경에서 편집·출제 반영 확인.
 - [x] T016 FR-014 문제 종류(오리지널 MV·커버·우타와꾸)와 FR-004 문제 수 10~100 선택 상자. 2026-12-01 [기록](../../docs/records/backend/quiz-rooms-chat-2026-12-01.md)
 
 ## 채팅 정답 방식 전환 (2026-12-01 요청, 같은 날 완료)

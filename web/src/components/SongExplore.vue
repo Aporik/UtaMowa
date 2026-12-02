@@ -22,6 +22,8 @@ import {
 import { InputGroup, InputGroupInput, InputGroupAddon } from '@/components/ui/input-group'
 import ResourceState from '@/components/ResourceState.vue'
 import SongVideoDialog from '@/components/SongVideoDialog.vue'
+import ViewModeToggle from '@/components/ViewModeToggle.vue'
+import { listView } from '@/composables/preferences'
 import OriginalLyricsDialog from '@/components/OriginalLyricsDialog.vue'
 import OriginalLyricsEditor from '@/components/OriginalLyricsEditor.vue'
 import { useOriginalLyricsEditor } from '@/composables/useOriginalLyricsEditor'
@@ -382,11 +384,14 @@ function videoUrl(song: ExploredSong) {
           />
         </InputGroup>
       </form>
-      <p class="result-count" aria-live="polite">
-        {{ data?.page.total.toLocaleString('ko-KR') ?? '…'
-        }}{{ kind === 'cover' ? '개의 커버 영상' : '개의 곡' }} ·
-        {{ kind === 'utawaku' ? '수집된 세트리스트 기준' : 'YouTube 조회수 · 미확인은 마지막' }}
-      </p>
+      <div class="result-count">
+        <p aria-live="polite">
+          {{ data?.page.total.toLocaleString('ko-KR') ?? '…'
+          }}{{ kind === 'cover' ? '개의 커버 영상' : '개의 곡' }} ·
+          {{ kind === 'utawaku' ? '수집된 세트리스트 기준' : 'YouTube 조회수 · 미확인은 마지막' }}
+        </p>
+        <ViewModeToggle :section="`explore-${kind}`" label="곡 목록 보기 방식" />
+      </div>
     </div>
     <p v-if="artistsError" role="alert" class="mb-4 text-sm text-destructive">
       아티스트 목록을 불러오지 못했어요.
@@ -410,7 +415,10 @@ function videoUrl(song: ExploredSong) {
       title="조건에 맞는 곡이 없습니다"
       @retry="reload"
     >
-      <div class="song-explore-list">
+      <div
+        class="song-explore-list"
+        :class="{ 'as-cards': listView(`explore-${kind}`) === 'card' }"
+      >
         <article v-for="(song, index) in songs" :key="song.key" class="song-explore-row">
           <span class="song-rank">{{ index + 1 }}</span>
           <a
@@ -498,10 +506,22 @@ function videoUrl(song: ExploredSong) {
               {{ formatDate(song.published_at) }} 등록
             </span>
             <div v-if="kind === 'original'" class="flex flex-wrap justify-end gap-1">
-              <Button v-if="song.lyrics_recording_id" size="sm" variant="outline" aria-haspopup="dialog" @click="openLyrics(song, $event)">
+              <Button
+                v-if="song.lyrics_recording_id"
+                size="sm"
+                variant="outline"
+                aria-haspopup="dialog"
+                @click="openLyrics(song, $event)"
+              >
                 가사
               </Button>
-              <Button v-if="song.recording_id || song.lyrics_recording_id" size="sm" variant="ghost" aria-haspopup="dialog" @click="openEditor(song, $event)">
+              <Button
+                v-if="song.recording_id || song.lyrics_recording_id"
+                size="sm"
+                variant="ghost"
+                aria-haspopup="dialog"
+                @click="openEditor(song, $event)"
+              >
                 {{ song.lyrics_recording_id ? '가사 수정' : '가사 등록' }}
               </Button>
             </div>

@@ -27,6 +27,8 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import ResourceState from '@/components/ResourceState.vue'
 import SongVideoDialog from '@/components/SongVideoDialog.vue'
+import ViewModeToggle from '@/components/ViewModeToggle.vue'
+import { listView } from '@/composables/preferences'
 import OriginalLyricsDialog from '@/components/OriginalLyricsDialog.vue'
 import OriginalLyricsPanel from '@/components/OriginalLyricsPanel.vue'
 import OriginalLyricsEditor from '@/components/OriginalLyricsEditor.vue'
@@ -71,11 +73,13 @@ watch(data, (value) => {
   playing.value = null
   lyricsSong.value = null
 })
-const songs = computed(() => [
-  ...new Map(
-    [...(data.value?.items ?? []), ...extra.value].map((song) => [song.key, song]),
-  ).values(),
-].map(withLyrics))
+const songs = computed(() =>
+  [
+    ...new Map(
+      [...(data.value?.items ?? []), ...extra.value].map((song) => [song.key, song]),
+    ).values(),
+  ].map(withLyrics),
+)
 async function loadMore() {
   if (moreLoading.value || !data.value) return
   const initial = data.value
@@ -141,6 +145,14 @@ onScopeDispose(() => {
   clearTimeout(timer)
   moreController?.abort()
 })
+
+// Title quiz translation and reading shown beside the title, skipping values the card already shows.
+function titleGloss(song: ExploredSong) {
+  const shown = new Set([song.title, song.title_ko].filter(Boolean))
+  return [song.title_translation_ko, song.title_reading_ko]
+    .filter((v, i, all): v is string => !!v && !shown.has(v) && all.indexOf(v) === i)
+    .join(' · ')
+}
 </script>
 
 <template>
@@ -150,16 +162,19 @@ onScopeDispose(() => {
         오리지널 곡
         <span v-if="data">{{ data.total.toLocaleString('ko-KR') }}곡</span>
       </h2>
-      <Select v-model="order">
-        <SelectTrigger class="w-40" aria-label="오리지널 곡 정렬"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            <SelectItem value="latest">최신 영상순</SelectItem>
-            <SelectItem value="name">곡 이름순</SelectItem>
-            <SelectItem value="high">조회수 높은순</SelectItem>
-          </SelectGroup>
-        </SelectContent>
-      </Select>
+      <div class="section-heading-tools">
+        <ViewModeToggle section="artist-originals" label="오리지널 곡 보기 방식" />
+        <Select v-model="order">
+          <SelectTrigger class="w-40" aria-label="오리지널 곡 정렬"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value="latest">최신 영상순</SelectItem>
+              <SelectItem value="name">곡 이름순</SelectItem>
+              <SelectItem value="high">조회수 높은순</SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </div>
     </div>
     <form
       class="mb-5"
@@ -193,7 +208,10 @@ onScopeDispose(() => {
           description="등록된 곡이 추가되면 여기에 표시됩니다."
           @retry="reload"
         >
-          <ItemGroup aria-label="오리지널 곡 목록">
+          <ItemGroup
+            aria-label="오리지널 곡 목록"
+            :class="{ 'original-cards': listView('artist-originals') === 'card' }"
+          >
             <Item
               v-for="song in songs"
               :key="song.key"
@@ -235,6 +253,9 @@ onScopeDispose(() => {
                     {{ song.title_ko || song.title }}
                   </button>
                   <span v-else>{{ song.title_ko || song.title }}</span>
+                  <span v-if="titleGloss(song)" class="original-song-gloss">
+                    {{ titleGloss(song) }}
+                  </span>
                 </ItemTitle>
                 <ItemDescription v-if="song.title_ko">{{ song.title }}</ItemDescription>
                 <ItemDescription>{{ song.artist_name }}</ItemDescription>

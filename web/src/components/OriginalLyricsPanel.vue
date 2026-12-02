@@ -7,6 +7,7 @@ import { useResource } from '@/composables/useResource'
 import { Button } from '@/components/ui/button'
 import LyricsLines from './LyricsLines.vue'
 import ResourceState from './ResourceState.vue'
+import TitleAnswersSection from './TitleAnswersSection.vue'
 
 // Player and lyrics docked beside the original-song list. It stays in view while the page
 // scrolls; the lyrics scroll inside the panel.
@@ -25,6 +26,9 @@ const embedUrl = computed(() => {
   return `https://www.youtube.com/embed/${videoId.value}?${params}`
 })
 const recordingId = computed(() => props.song.lyrics_recording_id ?? null)
+const answerRecordingId = computed(
+  () => props.song.lyrics_recording_id ?? props.song.recording_id ?? null,
+)
 const { data, loading, error, reload } = useResource(
   (signal) =>
     recordingId.value ? api.lyrics(String(recordingId.value), signal) : Promise.resolve(null),
@@ -68,6 +72,7 @@ const { data, loading, error, reload } = useResource(
           <LyricsLines :key="recordingId ?? ''" :lyrics="data" />
         </div>
       </ResourceState>
+      <TitleAnswersSection v-if="answerRecordingId" :recording-id="answerRecordingId" />
     </div>
   </aside>
 </template>

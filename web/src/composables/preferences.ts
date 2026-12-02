@@ -32,6 +32,42 @@ export const calendarScope = ref(
 export const calendarView = ref<'calendar' | 'list'>(
   read('calendar-view', 'calendar', (v) => v === 'calendar' || v === 'list'),
 )
+// Card or list layout per song/video list. Phones (768px or narrower) start as lists, wider screens
+// as cards; once a section is switched, that choice is kept for it.
+export type ListView = 'card' | 'list'
+export const LIST_VIEW_SECTIONS = [
+  'artist-lives',
+  'artist-covers',
+  'artist-originals',
+  'explore-utawaku',
+  'explore-cover',
+  'explore-original',
+] as const
+export type ListViewSection = (typeof LIST_VIEW_SECTIONS)[number]
+const compactQuery = window.matchMedia('(max-width: 768px)')
+const compact = ref(compactQuery.matches)
+compactQuery.addEventListener('change', (event) => (compact.value = event.matches))
+export const listViewChoices = ref(
+  read<Partial<Record<ListViewSection, ListView>>>(
+    'list-view-choices',
+    {},
+    (v) =>
+      !!v &&
+      typeof v === 'object' &&
+      !Array.isArray(v) &&
+      Object.entries(v).every(
+        ([k, view]) =>
+          (LIST_VIEW_SECTIONS as readonly string[]).includes(k) &&
+          (view === 'card' || view === 'list'),
+      ),
+  ),
+)
+export function listView(section: ListViewSection): ListView {
+  return listViewChoices.value[section] ?? (compact.value ? 'list' : 'card')
+}
+export function chooseListView(section: ListViewSection, view: ListView) {
+  listViewChoices.value = { ...listViewChoices.value, [section]: view }
+}
 export const statusMessage = ref('')
 let announceTimer: ReturnType<typeof setTimeout>
 export function announce(message: string) {
@@ -58,6 +94,7 @@ function save(key: string, value: unknown) {
 watch(favoriteIds, (v) => save(favoriteKey, v), { deep: true })
 watch(calendarScope, (v) => save('calendar-scope', v))
 watch(calendarView, (v) => save('calendar-view', v))
+watch(listViewChoices, (v) => save('list-view-choices', v), { deep: true })
 const media = window.matchMedia('(prefers-color-scheme: dark)')
 function applyTheme() {
   const dark = theme.value === 'dark' || (theme.value === 'system' && media.matches)

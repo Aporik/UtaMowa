@@ -32,6 +32,8 @@ import ArtistStatistics from '@/components/ArtistStatistics.vue'
 import UtawakuTraits from '@/components/UtawakuTraits.vue'
 import { recommendApi } from '@/api/recommend'
 import { isMock } from '@/api/config'
+import ViewModeToggle from '@/components/ViewModeToggle.vue'
+import { listView } from '@/composables/preferences'
 const route = useRoute()
 const router = useRouter()
 function readReturnState() {
@@ -270,7 +272,10 @@ function returnToList() {
                   <span v-if="liveData">{{ liveData.total }}개</span>
                 </h2>
               </div>
-              <span class="text-xs text-muted-foreground">최신순</span>
+              <div class="section-heading-tools">
+                <span class="text-xs text-muted-foreground">최신순</span>
+                <ViewModeToggle section="artist-lives" label="라이브 보기 방식" />
+              </div>
             </div>
             <ResourceState
               :loading="livesLoading"
@@ -301,7 +306,7 @@ function returnToList() {
                   </a>
                 </Button>
               </template>
-              <div class="live-grid">
+              <div class="live-grid" :class="{ 'as-list': listView('artist-lives') === 'list' }">
                 <LiveCard v-for="live in data.lives" :key="live.id" :live="live" />
               </div>
               <Button

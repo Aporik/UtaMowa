@@ -1,0 +1,14 @@
+{
+  "quiz_title_answers": [
+    {"name":"id","type":"INTEGER","nullable":false},
+    {"name":"recording_id","type":"INTEGER","nullable":false},
+    {"name":"clean_title","type":"TEXT","nullable":true},
+    {"name":"ko_translation","type":"TEXT","nullable":true},
+    {"name":"ko_reading","type":"TEXT","nullable":true},
+    {"name":"ko_hanja","type":"TEXT","nullable":true},
+    {"name":"aliases","type":"TEXT[]","nullable":false},
+    {"name":"created_at","type":"TIMESTAMPTZ","nullable":false},
+    {"name":"updated_at","type":"TIMESTAMPTZ","nullable":false},
+    {"name":"version","type":"INTEGER","nullable":false}
+  ]
+}

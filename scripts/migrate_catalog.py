@@ -37,7 +37,7 @@ REMOVED_BASE_CONSTRAINTS = {
 TYPE_NAMES = {
     "BIGINT": "bigint", "INTEGER": "integer", "SMALLINT": "smallint",
     "TEXT": "text", "UUID": "uuid", "BOOLEAN": "boolean", "DATE": "date",
-    "TIMESTAMPTZ": "timestamp with time zone", "JSONB": "jsonb",
+    "TIMESTAMPTZ": "timestamp with time zone", "JSONB": "jsonb", "TEXT[]": "ARRAY",
 }
 
 
@@ -92,6 +92,7 @@ COLUMN_CONTRACTS = (
     ("006", "provider-credit-columns.json"),
     ("007", "avatar-job-columns.json"),
     ("008", "worldcup-columns.json"),
+    ("010", "quiz-title-answer-columns.json"),
 )
 
 

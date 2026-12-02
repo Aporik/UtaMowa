@@ -16,6 +16,8 @@ import {
 import ResourceState from '@/components/ResourceState.vue'
 import CoverCard from '@/components/CoverCard.vue'
 import SongVideoDialog from '@/components/SongVideoDialog.vue'
+import ViewModeToggle from '@/components/ViewModeToggle.vue'
+import { listView } from '@/composables/preferences'
 const props = defineProps<{ artistId: number; artistName?: string }>()
 // Covers play in the same in-page dialog as original songs.
 const playing = shallowRef<ExploredSong | null>(null)
@@ -87,16 +89,19 @@ async function loadMore() {
         커버 영상
         <span v-if="data">{{ data.total }}개</span>
       </h2>
-      <Select v-model="order">
-        <SelectTrigger class="w-40" aria-label="커버 영상 정렬"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            <SelectItem value="latest">최신순</SelectItem>
-            <SelectItem value="oldest">오래된순</SelectItem>
-            <SelectItem value="views">조회수 높은순</SelectItem>
-          </SelectGroup>
-        </SelectContent>
-      </Select>
+      <div class="section-heading-tools">
+        <ViewModeToggle section="artist-covers" label="커버 영상 보기 방식" />
+        <Select v-model="order">
+          <SelectTrigger class="w-40" aria-label="커버 영상 정렬"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value="latest">최신순</SelectItem>
+              <SelectItem value="oldest">오래된순</SelectItem>
+              <SelectItem value="views">조회수 높은순</SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </div>
     </div>
     <ResourceState
       :loading="loading"
@@ -105,7 +110,7 @@ async function loadMore() {
       title="등록된 커버 영상이 없습니다"
       @retry="reload"
     >
-      <div class="live-grid">
+      <div class="live-grid" :class="{ 'as-list': listView('artist-covers') === 'list' }">
         <CoverCard v-for="cover in covers" :key="cover.id" :cover="cover" @play="play" />
       </div>
       <Button

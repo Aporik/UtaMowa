@@ -7,6 +7,7 @@ import {
   type LyricsEditDraft,
   type SavedLyrics,
 } from '@/api/lyrics-editor'
+import { loadTitleAnswers, saveTitleAnswers, type TitleAnswers } from '@/api/title-answers'
 import type { ExploredSong } from '@/api/types'
 import { useResource } from '@/composables/useResource'
 import { Button } from '@/components/ui/button'
@@ -41,6 +42,28 @@ const saving = ref(false)
 const errorMessage = ref('')
 const conflicting = ref(false)
 const rejectedKey = ref(false)
+// Title translation and reading (the 같이 맞추기 answers), saved separately after the lyrics.
+const title = reactive({ ko_translation: '', ko_reading: '' })
+const titleAnswers = ref<TitleAnswers | null>(null)
+const titleError = ref('')
+const { data: loadedTitle } = useResource(
+  (signal) =>
+    recordingId.value
+      ? loadTitleAnswers(recordingId.value, signal).catch(() => null)
+      : Promise.resolve(null),
+  [() => props.song],
+)
+watch(loadedTitle, (value) => {
+  titleAnswers.value = value
+  title.ko_translation = value?.ko_translation ?? ''
+  title.ko_reading = value?.ko_reading ?? ''
+})
+const titleChanged = computed(
+  () =>
+    !!titleAnswers.value &&
+    (title.ko_translation.trim() !== (titleAnswers.value.ko_translation ?? '') ||
+      title.ko_reading.trim() !== (titleAnswers.value.ko_reading ?? '')),
+)
 const { data, error, loading, reload } = useResource(
   (signal) =>
     editing.value && recordingId.value
@@ -56,6 +79,7 @@ watch(
     Object.assign(draft, empty)
     key.value = ''
     errorMessage.value = ''
+    titleError.value = ''
     conflicting.value = false
     rejectedKey.value = false
   },
@@ -95,9 +119,36 @@ async function submit() {
   saving.value = true
   errorMessage.value = ''
   rejectedKey.value = false
+  titleError.value = ''
   try {
     const saved = await saveLyrics(id, { ...draft }, key.value.trim())
-    if (props.song === song) emit('saved', song, saved)
+    if (props.song !== song) return
+    if (titleChanged.value && titleAnswers.value) {
+      const current = titleAnswers.value
+      try {
+        titleAnswers.value = await saveTitleAnswers(
+          current.recording_id,
+          {
+            version: current.version,
+            clean_title: current.clean_title,
+            ko_translation: title.ko_translation.trim() || null,
+            ko_reading: title.ko_reading.trim() || null,
+            ko_hanja: current.ko_hanja,
+            aliases: current.aliases,
+          },
+          key.value.trim(),
+        )
+      } catch (err) {
+        // The lyrics are saved; keep the dialog open so the title can be retried.
+        draft.version = saved.version
+        readExisting.value = true
+        titleError.value = `가사는 저장했지만 제목은 저장하지 못했어요. ${
+          err instanceof Error ? err.message : ''
+        }`
+        return
+      }
+    }
+    emit('saved', song, saved)
   } catch (err) {
     if (props.song !== song) return
     conflicting.value = err instanceof ApiError && err.status === 409
@@ -137,6 +188,35 @@ async function submit() {
         />
         <form v-else class="flex flex-col gap-5" @submit.prevent="submit">
           <FieldGroup>
+            <div class="grid gap-3 rounded-xl border p-3">
+              <p class="text-sm font-medium">
+                제목
+                <span class="ml-1 font-normal text-muted-foreground">{{ song?.title }}</span>
+              </p>
+              <Field>
+                <FieldLabel for="original-lyrics-edit-title-translation">
+                  제목 한국어 번역
+                </FieldLabel>
+                <Input
+                  id="original-lyrics-edit-title-translation"
+                  v-model="title.ko_translation"
+                  :maxlength="300"
+                  :disabled="saving || !titleAnswers"
+                />
+              </Field>
+              <Field>
+                <FieldLabel for="original-lyrics-edit-title-reading">제목 한글 발음</FieldLabel>
+                <Input
+                  id="original-lyrics-edit-title-reading"
+                  v-model="title.ko_reading"
+                  :maxlength="300"
+                  :disabled="saving || !titleAnswers"
+                />
+              </Field>
+              <FieldDescription>
+                같이 맞추기 정답과 곡 카드의 제목 옆에 함께 쓰여요.
+              </FieldDescription>
+            </div>
             <Field>
               <FieldLabel for="original-lyrics-edit-text">원문 가사</FieldLabel>
               <Textarea
@@ -148,41 +228,33 @@ async function submit() {
                 :disabled="saving"
               />
             </Field>
-            <FieldDescription>발음과 번역은 원문과 같은 줄에 맞춰 입력해 주세요.</FieldDescription>
-            <div class="grid gap-4 sm:grid-cols-2">
-              <Field>
-                <FieldLabel for="original-lyrics-edit-pronunciation">한글 발음</FieldLabel>
-                <Textarea
-                  id="original-lyrics-edit-pronunciation"
-                  v-model="draft.pronunciation_ko"
-                  :maxlength="12000"
-                  rows="5"
-                  :disabled="saving"
-                />
-              </Field>
-              <Field>
-                <FieldLabel for="original-lyrics-edit-translation">한국어 번역</FieldLabel>
-                <Textarea
-                  id="original-lyrics-edit-translation"
-                  v-model="draft.translation_ko"
-                  :maxlength="12000"
-                  rows="5"
-                  :disabled="saving"
-                />
-              </Field>
-            </div>
+            <FieldDescription>
+              한글 발음과 한국어 번역은 비워 둬도 등록돼요. 입력할 때는 원문과 같은 줄에 맞춰
+              주세요.
+            </FieldDescription>
             <Field>
-              <FieldLabel for="original-lyrics-edit-source">출처 URL</FieldLabel>
-              <Input
-                id="original-lyrics-edit-source"
-                v-model="draft.lyrics_source_url"
-                type="url"
-                :maxlength="2048"
+              <FieldLabel for="original-lyrics-edit-pronunciation">한글 발음</FieldLabel>
+              <Textarea
+                id="original-lyrics-edit-pronunciation"
+                v-model="draft.pronunciation_ko"
+                :maxlength="12000"
+                rows="5"
                 :disabled="saving"
               />
             </Field>
+            <Field>
+              <FieldLabel for="original-lyrics-edit-translation">한국어 번역</FieldLabel>
+              <Textarea
+                id="original-lyrics-edit-translation"
+                v-model="draft.translation_ko"
+                :maxlength="12000"
+                rows="5"
+                :disabled="saving"
+              />
+            </Field>
+
             <Field :data-invalid="rejectedKey || undefined">
-              <FieldLabel for="original-lyrics-edit-key">가사 편집 키</FieldLabel>
+              <FieldLabel for="original-lyrics-edit-key">편집 키</FieldLabel>
               <Input
                 id="original-lyrics-edit-key"
                 v-model="key"
@@ -194,6 +266,7 @@ async function submit() {
               />
             </Field>
           </FieldGroup>
+          <p v-if="titleError" role="alert" class="text-sm text-destructive">{{ titleError }}</p>
           <p v-if="errorMessage" role="alert" class="text-sm text-destructive">
             {{ errorMessage }}
           </p>

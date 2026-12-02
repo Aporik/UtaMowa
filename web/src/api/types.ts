@@ -121,6 +121,9 @@ export interface ExploredSong {
   /** Originals: recording whose lyrics are registered, if any. */
   lyrics_recording_id?: number | null
   lyrics_version?: number
+  /** Originals: title quiz translation and Korean reading (unreviewed file data or edits). */
+  title_translation_ko?: string | null
+  title_reading_ko?: string | null
 }
 export interface Statistics extends ReturnType<
   typeof import('@/lib/artist-statistics').artistStatistics

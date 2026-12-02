@@ -7,6 +7,7 @@ from app.api.routers.worldcup import router as worldcup_router
 from app.api.routers.lyrics_edit import router as lyrics_edit_router
 from app.api.routers.quiz import router as quiz_router
 from app.api.routers.quiz_rooms import router as quiz_rooms_router
+from app.api.routers.quiz_title_answers import router as quiz_title_answers_router
 from app.core.config import settings
 from app.schemas.worker_jobs import WorkerReadiness
 from app.services.worker_readiness import inspect_readiness
@@ -43,3 +44,4 @@ app.include_router(worldcup_router, prefix="/api")
 app.include_router(lyrics_edit_router, prefix="/api")
 app.include_router(quiz_router, prefix="/api")
 app.include_router(quiz_rooms_router, prefix="/api")
+app.include_router(quiz_title_answers_router, prefix="/api")

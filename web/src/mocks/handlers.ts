@@ -58,6 +58,19 @@ export const handlers = [
   http.get('/api/songs/:id/lyrics', ({ params }) =>
     respond(lyricsFor(Number(params.id)), undefined),
   ),
+  http.get('/api/recordings/:id/title-answers', ({ params }) =>
+    respond({
+      recording_id: Number(params.id),
+      title: '例のタイトル',
+      version: null,
+      edited: false,
+      clean_title: '例のタイトル',
+      ko_translation: '예시 제목',
+      ko_reading: '레이노 타이토루',
+      ko_hanja: null,
+      aliases: [],
+    }),
+  ),
   http.get('/api/draft/search', ({ request }) =>
     respond(searchCatalog(new URL(request.url).searchParams.get('q') ?? '', artists, lives), {
       artists: [],

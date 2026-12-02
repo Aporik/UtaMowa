@@ -57,6 +57,7 @@ class CatalogRead:
                 if kwargs.get('genres') or kwargs.get('moods'):
                     raise
                 kwargs['music_tags'] = []
+            return with_title_answers(explore(self.repository.session, repository=self.repository, **kwargs))
         return explore(self.repository.session, repository=self.repository, **kwargs)
     def song_performers(self, song_key, agency):
         from app.repositories.song_explore import performers
@@ -104,3 +105,14 @@ class CatalogRead:
         return {"archives":sum(m["total"] for m in months),"archivesWithSetlist":sum(m["with_setlist"] for m in months),
                 "performances":total,"uniqueSongs":len(songs),"uniqueArtists":len(ranked),"songs":songs,"artists":ranked,
                 "activity":[{"month":m["month_key"],"count":m["activity_count"]} for m in months if m["month_key"] and m["activity_count"]]}
+
+
+def with_title_answers(page):
+    """Add the title quiz translation and reading (file answers plus hand edits) to original items."""
+    from app.services.quiz_room_pool import title_answers
+    answers = title_answers()
+    for item in page['items']:
+        found = answers.get(item.get('recording_id')) or answers.get(item.get('lyrics_recording_id')) or {}
+        item['title_translation_ko'] = found.get('ko_translation')
+        item['title_reading_ko'] = found.get('ko_reading')
+    return page
