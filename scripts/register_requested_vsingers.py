@@ -10,6 +10,7 @@ import hashlib
 import json
 import re
 import sys
+import unicodedata
 import uuid
 from pathlib import Path
 
@@ -92,6 +93,13 @@ def register(conn, items, *, write=False):
                                       (artist[0], account[0], item.get('is_primary', True), item.get('position', 0), item.get('label'))).fetchone()
             record('artist_external_accounts', key, None, after, item)
         plan.update(artist_id=artist[0], account_id=account[0])
+        for alias in item.get('aliases', []):
+            normalized = ' '.join(unicodedata.normalize('NFKC', alias).casefold().split())
+            row = conn.execute('''INSERT INTO artist_aliases(artist_id,alias,normalized_alias) VALUES (%s,%s,%s)
+                ON CONFLICT(artist_id,normalized_alias) DO NOTHING RETURNING id,to_jsonb(artist_aliases)''',
+                               (artist[0], alias, normalized)).fetchone()
+            if row:
+                record('artist_aliases', row[0], None, row[1], item)
         if item.get('group') and item.get('group_slug') and item['affiliation_status'] == 'verified':
             groups = conn.execute('SELECT id,to_jsonb(a) FROM artists a WHERE name_native=%s', (item['group'],)).fetchall()
             if len(groups) > 1 or (groups and (groups[0][1]['entity_kind'] != 'group' or groups[0][1]['archived_at'])):
