@@ -50,6 +50,8 @@ ANSWERS_FILE = Path(__file__).resolve().parents[1] / 'resources/quiz/original_ti
 UNPLAYABLE_FILE = Path(__file__).resolve().parents[1] / 'resources/quiz/unplayable_videos.json'
 FUZZY_MIN_LENGTH = 5  # answers this long accept one typo
 SOURCES = ('original', 'cover', 'utawaku')
+# What players name: the song title, or (covers and utawaku, where many singers sing the same song) the singer.
+TARGETS = ('title', 'singer')
 UTAWAKU_PER_SONG = 6      # singers kept per song (one random stream each)
 UTAWAKU_MIN_SECONDS = 30  # shortest usable song segment in a stream
 UTAWAKU_FALLBACK_LISTEN = 30  # segment length when the stream gives no end, length or next song
@@ -71,6 +73,7 @@ class Song:
     offset: int = 0  # where the song starts in the video (utawaku: setlist time)
     aliases: tuple[str, ...] = ()  # song aliases, accepted as titles
     original_artist: str | None = None  # covers and utawaku: who released the song
+    artist_ko: str | None = None  # Korean name(s) of the singers, same order as `artist`
     groups: frozenset[str] = frozenset()  # GROUPS the singers belong to (OTHER for unknown singers)
 
     @property
@@ -116,13 +119,14 @@ def unplayable_videos() -> frozenset[str]:
 
 
 def _artists(session) -> dict[int, dict]:
-    """artist_id -> native name, agency and every name/alias (singer bonus answers)."""
-    rows = session.execute(text('''SELECT a.id,a.name_native,g.name_native,
+    """artist_id -> native name, Korean name, agency and every name/alias (singer bonus answers)."""
+    rows = session.execute(text('''SELECT a.id,a.name_native,a.name_ko,g.name_native,
             ARRAY_REMOVE(ARRAY[a.name_ko,a.name_latin] || ARRAY(SELECT al.alias FROM artist_aliases al
               WHERE al.artist_id=a.id), NULL) FROM artists a
             LEFT JOIN agencies g ON g.id=a.agency_id AND g.archived_at IS NULL WHERE a.archived_at IS NULL'''))
-    return {artist_id: dict(name=name, agency=agency, names=tuple(dict.fromkeys([name, *(others or [])])))
-            for artist_id, name, agency, others in rows}
+    return {artist_id: dict(name=name, name_ko=name_ko, agency=agency,
+                            names=tuple(dict.fromkeys([name, *(others or [])])))
+            for artist_id, name, name_ko, agency, others in rows}
 
 
 def group_of(agency: str | None) -> str:
@@ -146,7 +150,7 @@ def _song_info(session, song_ids) -> dict[int, dict]:
 
 def _sung(song: dict, artist: dict, artist_id: int, **fields) -> Song:
     return Song(recording_id=song['recording_id'], title=song['title'], title_ko=song['title_ko'],
-                artist=artist['name'], artist_ids=frozenset({artist_id}),
+                artist=artist['name'], artist_ko=artist.get('name_ko'), artist_ids=frozenset({artist_id}),
                 agencies=frozenset({artist['agency']} - {None}), artist_names=artist['names'],
                 groups=frozenset({group_of(artist['agency'])}),
                 aliases=song['aliases'], original_artist=song['original_artist'], **fields)
@@ -200,8 +204,11 @@ def _load_original(session) -> list[Song]:
         seen.add(video_id)
         names = [name for name in (item.get('artist_name') or '').split(' · ') if name]
         matched = [m for name in names for m in by_name.get(name, [])]
+        korean = [next((artists[a]['name_ko'] for a, _ in by_name.get(name, []) if artists[a].get('name_ko')), name)
+                  for name in names]
         songs.append(Song(video_id=video_id, recording_id=item.get('recording_id'), title=title, title_ko=(item.get('title_ko') or '').strip() or None,
                           artist=' · '.join(names), artist_ids=frozenset(a for a, _ in matched),
+                          artist_ko=' · '.join(korean) if korean != names else None,
                           agencies=frozenset(g for _, g in matched if g), duration=int(duration),
                           # A credited name without an artist row counts as OTHER.
                           groups=frozenset({group_of(g) for _, g in matched}
@@ -399,10 +406,36 @@ def distractors(answer: Song, candidates: list[Song], rng: random.Random, count:
     return picked
 
 
+def singer_distractors(answer: Song, songs: list[Song], rng: random.Random, count: int = 3) -> list[Song]:
+    """Other singers, one clip each: those who also sang this song first (the title gives nothing away),
+    then singers of the same group, then anyone."""
+    groups = song_groups(answer)
+    tiers = [
+        [s for s in songs if s.key == answer.key],
+        [s for s in songs if song_groups(s) & groups],
+        list(songs),
+    ]
+    used, picked = {answer.artist}, []
+    for tier in tiers:
+        rng.shuffle(tier)
+        for song in tier:
+            if len(picked) == count:
+                return picked
+            if song.artist not in used:
+                used.add(song.artist)
+                picked.append(song)
+    return picked
+
+
+def _singer_label(song: Song) -> str:
+    return f'{song.artist} ({song.artist_ko})' if song.artist_ko and song.artist_ko != song.artist else song.artist
+
+
 def draw(songs: list[Song], *, count: int, listen: int, rng: random.Random,
-         answers: dict[int, dict] | None = None) -> list[dict]:
-    """Questions with accepted chat answers and four options (choice mode); one MV per title, singers
-    spread as evenly as possible."""
+         answers: dict[int, dict] | None = None, target: str = 'title') -> list[dict]:
+    """Questions with accepted chat answers and four options (choice mode); one clip per title, singers
+    spread as evenly as possible. `target='singer'` asks who sings the clip: the title is shown, the
+    singer's names are the answers and the options are four singers."""
     answers = title_answers() if answers is None else answers
     by_title: dict[str, tuple[Song, dict]] = {}
     for song in rng.sample(songs, len(songs)):
@@ -414,6 +447,8 @@ def draw(songs: list[Song], *, count: int, listen: int, rng: random.Random,
     unique = list(by_title.values())
     if len(unique) < MIN_SONGS:
         raise ValueError('not_enough_songs')
+    if target == 'singer' and len({s.artist for s in songs}) < 2:
+        raise ValueError('not_enough_songs')  # one singer: nothing to tell apart
     # Round-robin over singers so one prolific singer does not fill the round.
     by_artist: dict[str, list[tuple[Song, dict]]] = {}
     for pair in unique:
@@ -430,22 +465,49 @@ def draw(songs: list[Song], *, count: int, listen: int, rng: random.Random,
     candidates = [song for song, _ in unique]
     questions = []
     for song, entry in picked:
-        options = [song, *distractors(song, candidates, rng)]
-        rng.shuffle(options)
-        questions.append(dict(
+        display = entry['display']
+        names = sorted({normalize_answer(n) for n in song.artist_names or song.artist.split(' · ')} - {''})
+        question = dict(
             video_id=song.video_id,
             clip_start=clip_start(song, listen, rng),
             listen_seconds=min(listen, song.duration),
-            answers=entry['answers'],
-            # Chat-mode hint near the end: first consonants of the reading and translation.
-            hint=hints(entry['display']),
-            # Chat-mode partial points: any name or alias of a singer, and the MV's publish year.
-            artist_answers=sorted({normalize_answer(n) for n in song.artist_names or song.artist.split(' · ')} - {''}),
             year=song.year,
-            correct=options.index(song),
-            options=[dict(title=entries[o.key]['display']['clean_title'], title_ko=o.title_ko, artist=o.artist)
-                     for o in options],
-            song=dict(**entry['display'], artist=song.artist, year=song.year, video_id=song.video_id,
-                      original_artist=song.original_artist),
-        ))
+            target=target,
+            song=dict(**display, artist=song.artist, artist_ko=song.artist_ko, year=song.year,
+                      video_id=song.video_id, original_artist=song.original_artist),
+        )
+        if target == 'singer':
+            options = [song, *singer_distractors(song, songs, rng)]
+            rng.shuffle(options)
+            question.update(
+                answers=names,
+                # Chat-mode hint near the end: first consonants of the singer's Korean name.
+                hint=[dict(label='이름', text=initials(song.artist_ko))]
+                if song.artist_ko and _HANGUL.search(song.artist_ko) else [],
+                artist_answers=[],  # the singer is the answer, not a partial one
+                correct=options.index(song),
+                options=[dict(title=o.artist, title_ko=o.artist_ko, artist='', artist_ko=None,
+                              ko_translation=None, ko_reading=None, original_artist=None) for o in options],
+                # The song is shown while answering.
+                prompt=dict(title=display['clean_title'], ko_translation=display['ko_translation'] or song.title_ko,
+                            ko_reading=display['ko_reading'], original_artist=song.original_artist),
+            )
+        else:
+            options = [song, *distractors(song, candidates, rng)]
+            rng.shuffle(options)
+            question.update(
+                answers=entry['answers'],
+                # Chat-mode hint near the end: first consonants of the reading and translation.
+                hint=hints(display),
+                # Chat-mode partial points: any name or alias of a singer, and the publish year.
+                artist_answers=names,
+                correct=options.index(song),
+                # Each option shows its Korean translation/reading (answer data), and who released the
+                # song (covers and utawaku: the original singer, since every option has the same singer).
+                options=[dict(title=entries[o.key]['display']['clean_title'], title_ko=o.title_ko, artist=o.artist,
+                              artist_ko=o.artist_ko, ko_translation=entries[o.key]['display']['ko_translation'],
+                              ko_reading=entries[o.key]['display']['ko_reading'], original_artist=o.original_artist)
+                         for o in options],
+            )
+        questions.append(question)
     return questions

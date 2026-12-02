@@ -4,7 +4,9 @@ import { request } from './http'
 
 /** 10..100 by tens */
 export const ROOM_COUNTS = Array.from({ length: 10 }, (_, i) => (i + 1) * 10)
-export const ROOM_LISTEN_SECONDS = [15, 20, 30] as const
+export const ROOM_LISTEN_SECONDS = [10, 15, 20, 30] as const
+/** Too short to type a title: offered in the choice mode only */
+export const ROOM_CHOICE_ONLY_LISTEN: readonly number[] = [10]
 export const ROOM_AGENCIES = ['KAMITSUBAKI', 'RK Music', 'RIOT MUSIC', 'Re:AcT'] as const
 /** Pickable groups: the four agencies, then every other singer (other agencies and independents) */
 export const ROOM_OTHER_GROUP = 'others'
@@ -30,6 +32,12 @@ export const ROOM_SOURCES = [
   { value: 'utawaku', label: '우타와꾸', year: '방송 연도', unit: '곡' },
 ] as const
 export type RoomSource = (typeof ROOM_SOURCES)[number]['value']
+/** What players name; the singer only for covers and utawaku (many singers sing the same song) */
+export const ROOM_TARGETS = [
+  { value: 'title', label: '곡 제목' },
+  { value: 'singer', label: '부른 사람' },
+] as const
+export type RoomTarget = (typeof ROOM_TARGETS)[number]['value']
 export function roomSource(value: RoomSource | undefined) {
   return ROOM_SOURCES.find((s) => s.value === value) ?? ROOM_SOURCES[0]
 }
@@ -62,6 +70,7 @@ export interface RoomSettings {
   artists: number[]
   mode: RoomMode
   source: RoomSource
+  target: RoomTarget
 }
 export interface RoomPlayer {
   id: string
@@ -77,6 +86,13 @@ export interface RoomOption {
   title: string
   title_ko: string | null
   artist: string
+  /** Korean name(s) of the singers */
+  artist_ko?: string | null
+  /** Saved Korean translation and reading of the title (answer data) */
+  ko_translation?: string | null
+  ko_reading?: string | null
+  /** covers and utawaku, title target: who released the song */
+  original_artist?: string | null
 }
 export interface RoomChatMessage {
   id: number
@@ -99,6 +115,15 @@ export interface RoomQuestion {
   /** choice mode only */
   options?: RoomOption[]
   my_choice?: number | null
+  /** title: name the song · singer: name who sings it (singer options in `options[].title`) */
+  target?: RoomTarget
+  /** singer target: the song, shown while answering */
+  prompt?: {
+    title: string
+    ko_translation: string | null
+    ko_reading: string | null
+    original_artist: string | null
+  }
   /** chat mode: answers this question has (no year when the clip's year is unknown) */
   kinds?: RoomFoundKind[]
   /** chat mode: answers found so far, shown to everyone as soon as someone types them */
@@ -123,6 +148,7 @@ export interface RoomSong {
   ko_translation: string | null
   ko_reading: string | null
   artist: string
+  artist_ko?: string | null
   /** covers and utawaku: who released the song */
   original_artist?: string | null
   /** chat mode partial answer: MV/cover publish year, or the stream's broadcast year for utawaku */

@@ -216,7 +216,7 @@ def test_join_rules_reconnect_and_host_handover(monkeypatch):
     run(scenario())
 
 
-def test_choice_mode_scores_every_correct_pick_when_time_runs_out(monkeypatch):
+def test_choice_mode_reveals_when_everyone_has_picked(monkeypatch):
     monkeypatch.setattr(quiz_rooms, 'LEAD_MS', 0)
     monkeypatch.setattr(quiz_rooms, 'CHAT_WINDOW', 0)
     monkeypatch.setattr(pool, 'title_answers', lambda: ANSWERS)
@@ -234,21 +234,24 @@ def test_choice_mode_scores_every_correct_pick_when_time_runs_out(monkeypatch):
         snap = b_inbox.last()['room']
         assert snap['settings']['mode'] == 'choice' and len(snap['question']['options']) == 4
         assert 'correct' not in snap['question']
+        option = snap['question']['options'][0]  # translation/reading and Korean names come with each option
+        assert option['ko_translation'].startswith('노래 ') and option['ko_reading'].startswith('송 ')
+        assert set(option) >= {'title', 'artist', 'artist_ko', 'ko_translation', 'ko_reading'}
         for index in range(10):
             correct = room.question['correct']
             wrong = (correct + 1) % 4
             await hub.answer(room, b, dict(index=index, choice=correct))
             await hub.answer(room, a, dict(index=index, choice=correct))
             await hub.answer(room, a, dict(index=index, choice=wrong))  # second pick ignored
-            await hub.answer(room, c, dict(index=index, choice=wrong if index else correct))
-            assert room.state == 'question'  # everyone answered, still waits for the time to run out
+            assert room.state == 'question'  # c has not confirmed yet
             assert b_inbox.last()['room']['question']['my_choice'] == correct
-            assert all(p['answered'] for p in a_inbox.last()['room']['players'])
             with pytest.raises(RoomError) as spoiler:
                 await hub.chat(room, c, dict(text=room.question['song']['clean_title']))
             assert spoiler.value.code == 'spoiler'
             await hub.chat(room, c, dict(text='이거 어렵다'))  # other chat still works
-            await hub._reveal(room, index)
+            await hub.answer(room, c, dict(index=index, choice=wrong if index else correct))
+            assert room.state == 'reveal'  # everyone confirmed: revealed at once
+            assert all(p['answered'] for p in a_inbox.last()['room']['players'])
             reveal = a_inbox.last()['room']['reveal']
             assert reveal['correct'] == correct and len(reveal['results']) == 3
             assert {r['player']: r['points'] for r in reveal['results']} == {
@@ -261,6 +264,112 @@ def test_choice_mode_scores_every_correct_pick_when_time_runs_out(monkeypatch):
             ('a', 1000, 10), ('b', 1000, 10), ('c', 100, 1)]
         if room.timer:
             room.timer.cancel()
+    run(scenario())
+
+
+def test_choice_mode_ten_seconds_and_disconnected_players_are_not_waited_for(monkeypatch):
+    monkeypatch.setattr(quiz_rooms, 'LEAD_MS', 0)
+    monkeypatch.setattr(pool, 'title_answers', lambda: ANSWERS)
+
+    async def scenario():
+        hub = Hub(songs, rng=random.Random(2))
+        a_inbox, b_inbox, c_inbox = Inbox(), Inbox(), Inbox()
+        room, a = await hub.create('a', a_inbox)
+        _, b = await hub.join(room.code, 'b', None, b_inbox)
+        _, c = await hub.join(room.code, 'c', None, c_inbox)
+        with pytest.raises(RoomError):
+            await hub.update_settings(room, a, dict(listen_seconds=10))  # chat mode: 10 s is not offered
+        await hub.update_settings(room, a, dict(count=10, listen_seconds=10, mode='choice'))
+        assert room.listen == 10
+        await hub.start(room, a)
+        assert room.question['listen_seconds'] == 10
+        await hub.answer(room, a, dict(index=0, choice=0))
+        await hub.leave(room, c, c_inbox)  # c drops mid-game: not waited for
+        assert room.state == 'question'
+        await hub.answer(room, b, dict(index=0, choice=1))
+        assert room.state == 'reveal'
+        await hub.next(room, a)
+        await hub.answer(room, a, dict(index=1, choice=0))
+        await hub.leave(room, b, b_inbox)  # the last one still to pick leaves: reveal now
+        assert room.state == 'reveal' and room.index == 1
+        room.timer.cancel()
+        a_after = Inbox()
+        room2, host = await hub.create('h', a_after)
+        await hub.update_settings(room2, host, dict(mode='choice', listen_seconds=10))
+        await hub.update_settings(room2, host, dict(mode='chat'))  # back to chat: 10 s becomes 15 s
+        assert room2.listen == 15
+    run(scenario())
+
+
+def covers_by_many():
+    """Five singers covering songs 0..5; each song is sung by several of them."""
+    singers = [('S1', '가수일', 'RK Music'), ('S2', None, 'RK Music'), ('S3', '가수삼', 'KAMITSUBAKI'),
+               ('S4', None, None), ('S5', None, 'RIOT MUSIC')]
+    out = []
+    for n in range(6):
+        for i, (name, ko, agency) in enumerate(singers):
+            if (n + i) % 2:
+                continue
+            out.append(dataclasses.replace(song(n, artist=name, agency=agency or 'x'), artist_ko=ko,
+                                           video_id=f'v{n:02d}{i:07d}', original_artist='原曲歌手',
+                                           agencies=frozenset({agency} - {None})))
+    return out
+
+
+def test_singer_target_asks_who_sings_with_other_singers_of_the_same_song():
+    clips = covers_by_many()
+    questions = pool.draw(clips, count=6, listen=20, rng=random.Random(4), answers=ANSWERS, target='singer')
+    assert len(questions) == 6
+    for q in questions:
+        singer = q['song']['artist']
+        names = [o['title'] for o in q['options']]
+        assert q['target'] == 'singer' and names[q['correct']] == singer and len(set(names)) == len(names) == 4
+        assert pool.normalize_answer(singer) in q['answers'] and q['artist_answers'] == []
+        assert q['prompt']['title'] == q['song']['clean_title'] and q['prompt']['original_artist'] == '原曲歌手'
+        title_key = pool.normalize(q['song']['title'])
+        same_song = {c.artist for c in clips if c.key == title_key}
+        # Other singers of the same song come first, so the title gives nothing away.
+        assert set(names) & same_song == set(names) if len(same_song) >= 4 else same_song <= set(names)
+    title_q = pool.draw(clips, count=6, listen=20, rng=random.Random(4), answers=ANSWERS)
+    assert all(o['original_artist'] == '原曲歌手' for q in title_q for o in q['options'])
+    assert all(q['target'] == 'title' and 'prompt' not in q for q in title_q)
+    with pytest.raises(ValueError):  # a single singer cannot be told apart
+        pool.draw([c for c in clips if c.artist == 'S1'] * 2, count=5, listen=20, rng=random.Random(1),
+                  answers=ANSWERS, target='singer')
+
+
+def test_singer_target_setting_and_chat(monkeypatch):
+    monkeypatch.setattr(quiz_rooms, 'LEAD_MS', 0)
+    monkeypatch.setattr(quiz_rooms, 'CHAT_WINDOW', 0)
+    monkeypatch.setattr(pool, 'title_answers', lambda: ANSWERS)
+
+    async def clips(source='original'):
+        return covers_by_many()
+
+    async def scenario():
+        hub = Hub(clips, rng=random.Random(6))
+        inbox = Inbox()
+        room, host = await hub.create('h', inbox)
+        with pytest.raises(RoomError):
+            await hub.update_settings(room, host, dict(target='singer'))  # originals: one singer per MV
+        await hub.update_settings(room, host, dict(source='cover', target='singer', count=10, listen_seconds=15))
+        await hub.start(room, host)
+        snap = inbox.last()['room']
+        assert snap['question']['target'] == 'singer' and snap['question']['prompt']['title']
+        assert snap['question']['kinds'] == ['title', 'year'] or snap['question']['kinds'] == ['title']
+        singer = room.question['song']['artist']
+        await hub.chat(room, host, dict(text=singer))
+        snap = inbox.last()['room']
+        line = next(m for m in snap['chat'] if m['kind'] == 'correct')
+        assert line['text'].startswith('h님 가수 정답!')
+        found = snap['question']['found'][0]
+        assert found['kind'] == 'title' and found['value'].startswith(singer)
+        assert snap['state'] == 'reveal'  # no year in these clips: the singer was the only answer
+        await hub.next(room, host)
+        room.timer.cancel()
+        room.state = 'lobby'
+        await hub.update_settings(room, host, dict(source='original'))  # back to originals: title again
+        assert room.target == 'title'
     run(scenario())
 
 

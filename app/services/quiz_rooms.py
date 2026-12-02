@@ -36,7 +36,8 @@ NAME_MAX = 12
 CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'  # no 0/O, 1/I
 CODE_LENGTH = 5
 COUNTS = tuple(range(10, 101, 10))  # 10..100 (2026-12-01 request)
-LISTEN = (15, 20, 30)
+LISTEN = (10, 15, 20, 30)
+CHOICE_ONLY_LISTEN = (10,)  # too short to type a title: choice mode only (2026-12-02 request)
 MODES = ('chat', 'choice')
 CHOICE_POINTS = 100     # choice mode: every correct pick, judged when time runs out
 HINT_BEFORE_END = 5     # chat mode: show the reading's first consonants this many seconds before the end
@@ -93,6 +94,7 @@ class Room:
     listen: int = 20
     mode: str = 'chat'  # chat | choice
     source: str = 'original'  # original | cover | utawaku
+    target: str = 'title'  # title | singer (covers and utawaku only)
     agencies: list[str] = field(default_factory=list)  # whole groups (pool.GROUPS)
     artists: list[int] = field(default_factory=list)  # single singers mixed in with the groups
     players: dict[str, Player] = field(default_factory=dict)
@@ -116,7 +118,7 @@ class Room:
 
     def settings(self) -> dict:
         return dict(count=self.count, listen_seconds=self.listen, agencies=self.agencies, artists=self.artists,
-                    mode=self.mode, source=self.source)
+                    mode=self.mode, source=self.source, target=self.target)
 
 
 def clean_name(value: Any) -> str:
@@ -206,7 +208,12 @@ class Hub:
                 self._cancel_hint(room)
                 self.rooms.pop(room.code, None)
                 return
-        await self.broadcast_room(room)
+            # The only player still to pick left: everyone remaining has picked.
+            everyone = self._everyone_picked(room)
+        if everyone:
+            await self._reveal(room, room.index)
+        else:
+            await self.broadcast_room(room)
 
     # ---- host actions -------------------------------------------------------------------------
     def _require_host(self, room: Room, player: Player) -> None:
@@ -220,13 +227,24 @@ class Hub:
         count, listen = data.get('count', room.count), data.get('listen_seconds', room.listen)
         agencies, mode = data.get('agencies', room.agencies), data.get('mode', room.mode)
         source, artists = data.get('source', room.source), data.get('artists', room.artists)
+        target = data.get('target', room.target)
+        if target not in pool.TARGETS:
+            raise RoomError('invalid_settings', '설정 값을 확인해 주세요.')
+        if source == 'original' and target == 'singer':
+            if 'target' in data:
+                raise RoomError('invalid_settings', '부른 사람 맞히기는 커버·우타와꾸에서 고를 수 있어요.')
+            target = 'title'  # switched to originals, where each MV has one singer
         if count not in COUNTS or listen not in LISTEN or mode not in MODES or source not in pool.SOURCES or \
                 not isinstance(agencies, list) or any(a not in pool.GROUPS for a in agencies) or \
                 not isinstance(artists, list) or len(artists) > pool.MAX_PICKED_ARTISTS or \
                 any(type(a) is not int or a <= 0 for a in artists):
             raise RoomError('invalid_settings', '설정 값을 확인해 주세요.')
+        if mode == 'chat' and listen in CHOICE_ONLY_LISTEN:
+            if data.get('listen_seconds') in CHOICE_ONLY_LISTEN:
+                raise RoomError('invalid_settings', '10초는 4지선다에서만 고를 수 있어요.')
+            listen = 15  # switched to the chat mode: the shortest time it allows
         room.count, room.listen, room.agencies, room.mode = count, listen, sorted(set(agencies)), mode
-        room.source, room.artists = source, sorted(set(artists))
+        room.source, room.artists, room.target = source, sorted(set(artists)), target
         await self.broadcast_room(room)
 
     async def start(self, room: Room, player: Player) -> None:
@@ -237,7 +255,7 @@ class Hub:
         await self.broadcast_room(room)
         try:
             songs = pool.scoped(await self.load_songs(room.source), room.agencies, room.artists)
-            questions = pool.draw(songs, count=room.count, listen=room.listen, rng=self.rng)
+            questions = pool.draw(songs, count=room.count, listen=room.listen, rng=self.rng, target=room.target)
         except Exception as exc:
             room.state = 'lobby'
             await self.broadcast_room(room)
@@ -345,13 +363,15 @@ class Hub:
                     raise RoomError('too_early', '노래가 시작된 뒤에 맞혀 주세요.')
                 if (part and part in room.claimed) or (title and room.winner):
                     # Someone already has it: do not show the title, name or year to the others.
-                    raise RoomError('claimed', f'{TAKEN[part or "title"]} 이미 누가 맞혔어요.')
+                    taken = part or ('artist' if question.get('target') == 'singer' else 'title')
+                    raise RoomError('claimed', f'{TAKEN[taken]} 이미 누가 맞혔어요.')
                 if elapsed <= limit + GRACE_MS:
                     if title:
                         points = BASE_POINTS + round(SPEED_POINTS * max(0.0, 1 - elapsed / limit))
                         player.answers[room.index] = dict(correct=True, points=points, ms=elapsed)
                         room.winner = player.id
-                        entry = self._add_chat(room, 'correct', f'{player.name}님 제목 정답! +{points}', player)
+                        label = '가수' if question.get('target') == 'singer' else '제목'
+                        entry = self._add_chat(room, 'correct', f'{player.name}님 {label} 정답! +{points}', player)
                     else:
                         points = PART_POINTS[part]
                         room.claimed[part] = player.id
@@ -372,14 +392,17 @@ class Hub:
 
     @staticmethod
     def _kinds(question: dict) -> list[str]:
-        """Partial answers this question has (a clip without a known year has no year answer)."""
-        return ['artist', *(['year'] if question.get('year') else [])]
+        """Partial answers this question has: the singer (not when the singer is the main answer) and the
+        year (not when the clip's year is unknown)."""
+        return [*(['artist'] if question.get('artist_answers') else []), *(['year'] if question.get('year') else [])]
 
     def _found(self, room: Room, question: dict) -> list[dict]:
         """Chat mode: the answers found so far, in title/singer/year order, shown to everyone as they come."""
         song = question['song']
-        values = dict(title=dict(value=song['clean_title'], ko_translation=song.get('ko_translation'),
-                                 ko_reading=song.get('ko_reading')),
+        singer = song['artist'] + (f" ({song['artist_ko']})" if song.get('artist_ko') and song['artist_ko'] != song['artist'] else '')
+        main = dict(value=singer) if question.get('target') == 'singer' else dict(
+            value=song['clean_title'], ko_translation=song.get('ko_translation'), ko_reading=song.get('ko_reading'))
+        values = dict(title=main,
                       artist=dict(value=song['artist']), year=dict(value=f'{question["year"]}년'))
         who = dict(room.claimed)
         if room.winner:
@@ -403,8 +426,16 @@ class Hub:
             return 'year'
         return None
 
+    @staticmethod
+    def _everyone_picked(room: Room) -> bool:
+        """Choice mode: every connected player has confirmed a pick for the current question."""
+        connected = [p for p in room.players.values() if p.connected]
+        return (room.mode == 'choice' and room.state == 'question' and bool(connected)
+                and all(room.index in p.answers for p in connected))
+
     async def answer(self, room: Room, player: Player, data: dict) -> None:
-        """Choice mode: one pick per question, scored when time runs out."""
+        """Choice mode: one confirmed pick per question; revealed when everyone connected has picked or
+        when time runs out."""
         index, choice = data.get('index'), data.get('choice')
         async with room.lock:
             question = room.question
@@ -422,7 +453,11 @@ class Hub:
             correct = choice == question['correct']
             player.answers[index] = dict(choice=choice, correct=correct, points=CHOICE_POINTS if correct else 0,
                                          ms=elapsed)
-        await self.broadcast_room(room)
+            everyone = self._everyone_picked(room)
+        if everyone:
+            await self._reveal(room, index)
+        else:
+            await self.broadcast_room(room)
 
     async def _reveal(self, room: Room, index: int) -> None:
         async with room.lock:
@@ -468,6 +503,9 @@ class Hub:
             )
             if room.hint_shown:
                 data['question']['hint'] = question['hint']
+            data['question']['target'] = question.get('target', 'title')
+            if question.get('prompt'):
+                data['question']['prompt'] = question['prompt']
             if room.mode == 'chat':
                 data['question'].update(kinds=['title', *self._kinds(question)],
                                         found=self._found(room, question))

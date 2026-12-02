@@ -32,15 +32,18 @@ import {
   ROOM_PART_LABELS,
   ROOM_PART_POINTS,
   ROOM_SOURCES,
+  ROOM_TARGETS,
   roomSource,
   ROOM_COUNTS,
   ROOM_LISTEN_SECONDS,
+  ROOM_CHOICE_ONLY_LISTEN,
   ROOM_MODES,
   ROOM_MAX_PLAYERS,
   ROOM_NAME_MAX,
   roomInviteUrl,
   roomPool,
   type RoomFoundKind,
+  type RoomOption,
   type RoomPoolArtist,
   type RoomSettings,
 } from '@/api/quiz-room'
@@ -211,18 +214,58 @@ const scoreboard = computed(() =>
   [...(room.value?.players ?? [])].sort((a, b) => b.score - a.score),
 )
 const choiceMode = computed(() => room.value?.settings.mode === 'choice')
+/** This question asks who sings (covers and utawaku); the song is shown instead */
+const singerTarget = computed(() => question.value?.target === 'singer')
+const prompt = computed(() => question.value?.prompt ?? null)
+const promptKorean = computed(() =>
+  [prompt.value?.ko_translation, prompt.value?.ko_reading]
+    .filter((v, i, all) => v && v !== prompt.value?.title && all.indexOf(v) === i)
+    .join(' · '),
+)
 const myChoice = computed(() => question.value?.my_choice ?? null)
-function answer(choice: number) {
-  if (!question.value || myChoice.value != null || room.value?.state !== 'question') return
-  send({ type: 'answer', index: question.value.index, choice })
+// Choice mode: tap an option to select it (can change), then confirm; the pick is sent on confirm.
+const selected = ref<number | null>(null)
+watch(
+  () => question.value?.index,
+  () => (selected.value = null),
+)
+const listenOptions = computed(() =>
+  ROOM_LISTEN_SECONDS.filter((n) => choiceMode.value || !ROOM_CHOICE_ONLY_LISTEN.includes(n)),
+)
+/** Translation · reading (or the Korean title), leaving out what repeats the title */
+function optionKorean(option: RoomOption) {
+  const seen = new Set([option.title.trim()])
+  const parts: string[] = []
+  for (const value of [option.ko_translation ?? option.title_ko, option.ko_reading]) {
+    const text = value?.trim()
+    if (text && !seen.has(text)) {
+      seen.add(text)
+      parts.push(text)
+    }
+  }
+  return parts.join(' · ')
 }
+function select(choice: number) {
+  if (!question.value || myChoice.value != null || room.value?.state !== 'question') return
+  selected.value = choice
+}
+function confirmChoice() {
+  if (!question.value || myChoice.value != null || selected.value == null) return
+  if (room.value?.state !== 'question') return
+  send({ type: 'answer', index: question.value.index, choice: selected.value })
+}
+const pickedCount = computed(
+  () => (room.value?.players ?? []).filter((p) => p.connected && p.answered).length,
+)
+const connectedCount = computed(() => (room.value?.players ?? []).filter((p) => p.connected).length)
 function optionState(index: number) {
   if (reveal.value?.correct != null) {
     if (index === reveal.value.correct) return 'correct'
     if (index === myChoice.value) return 'wrong'
     return 'dim'
   }
-  return index === myChoice.value ? 'picked' : ''
+  if (myChoice.value != null) return index === myChoice.value ? 'picked' : ''
+  return index === selected.value ? 'picked' : ''
 }
 function pickedBy(index: number) {
   return (reveal.value?.results ?? [])
@@ -242,6 +285,7 @@ function pointsOf(playerId: string) {
 // Chat mode: title, singer and year slots fill in for everyone as soon as someone types them.
 const FOUND_LABELS: Record<RoomFoundKind, string> = { title: '제목', artist: '가수', year: '' }
 function foundLabel(kind: RoomFoundKind) {
+  if (kind === 'title' && singerTarget.value) return '가수'
   return kind === 'year' ? source.value.year : FOUND_LABELS[kind]
 }
 const foundSlots = computed(() => {
@@ -332,7 +376,9 @@ const chatPlaceholder = computed(() => {
   if (room.value?.state === 'question' && !reveal.value)
     return countdown.value?.phase === 'ready'
       ? '노래가 시작되면 제목을 입력하세요'
-      : '제목·가수·연도를 입력하고 엔터'
+      : singerTarget.value
+        ? '부른 사람·연도를 입력하고 엔터'
+        : '제목·가수·연도를 입력하고 엔터'
   return '채팅 입력'
 })
 function sendChat() {
@@ -482,6 +528,30 @@ watch(
             </ToggleGroupItem>
           </ToggleGroup>
         </Field>
+        <Field v-if="room.settings.source !== 'original'">
+          <FieldLabel>맞힐 것</FieldLabel>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            :model-value="room.settings.target"
+            :disabled="!isHost"
+            aria-label="맞힐 것"
+            @update:model-value="
+              (v) => v && changeSettings({ target: v as RoomSettings['target'] })
+            "
+          >
+            <ToggleGroupItem v-for="t in ROOM_TARGETS" :key="t.value" :value="t.value">
+              {{ t.label }}
+            </ToggleGroupItem>
+          </ToggleGroup>
+          <p class="worldcup-hint">
+            <template v-if="room.settings.target === 'singer'">
+              곡 제목을 보여 주고, 누가 부른 영상인지 맞혀요. 보기는 가능하면 같은 곡을 부른 다른
+              가수로 채워요.
+            </template>
+            <template v-else>곡 제목을 맞혀요. 보기에는 원곡 가수를 함께 보여 줘요.</template>
+          </p>
+        </Field>
         <Field>
           <FieldLabel>맞히는 방식</FieldLabel>
           <ToggleGroup
@@ -537,7 +607,7 @@ watch(
             aria-label="듣는 시간"
             @update:model-value="(v) => v && changeSettings({ listen_seconds: Number(v) })"
           >
-            <ToggleGroupItem v-for="n in ROOM_LISTEN_SECONDS" :key="n" :value="String(n)">
+            <ToggleGroupItem v-for="n in listenOptions" :key="n" :value="String(n)">
               {{ n }}초
             </ToggleGroupItem>
           </ToggleGroup>
@@ -699,17 +769,27 @@ watch(
       <h2 class="quiz-question">
         <template v-if="reveal">
           「{{ reveal.song.clean_title }}」
-          <span>{{ reveal.song.artist }}</span>
+          <span>{{ displayName(reveal.song.artist, reveal.song.artist_ko) }}</span>
         </template>
         <template v-else>
-          이 곡의 제목은?
+          {{ singerTarget ? '이 곡을 부른 사람은?' : '이 곡의 제목은?' }}
           <span v-if="countdown?.phase === 'ready'">{{ countdown.seconds }}초 뒤 시작해요</span>
           <span v-else-if="choiceMode">
             남은 시간 {{ countdown?.seconds }}초 · 보기에서 고르세요
           </span>
-          <span v-else>남은 시간 {{ countdown?.seconds }}초 · 채팅으로 제목을 입력하세요</span>
+          <span v-else>
+            남은 시간 {{ countdown?.seconds }}초 · 채팅으로
+            {{ singerTarget ? '부른 사람 이름을' : '제목을' }} 입력하세요
+          </span>
         </template>
       </h2>
+      <p v-if="singerTarget && prompt && !reveal" class="room-prompt">
+        <strong>「{{ prompt.title }}」</strong>
+        <span v-if="promptKorean">{{ promptKorean }}</span>
+        <span v-if="prompt.original_artist" class="quiz-muted">
+          원곡 {{ prompt.original_artist }}
+        </span>
+      </p>
       <ul v-if="!reveal && foundSlots.length" class="room-found" aria-label="맞힌 답">
         <li
           v-for="slot in foundSlots"
@@ -764,12 +844,24 @@ watch(
           type="button"
           class="quiz-choice"
           :class="optionState(index)"
+          :aria-pressed="myChoice == null && !reveal ? selected === index : undefined"
           :disabled="myChoice != null || !!reveal || countdown?.phase === 'ready'"
-          @click="answer(index)"
+          @click="select(index)"
         >
           <span class="min-w-0">
-            <span class="quiz-choice-name">{{ option.title }}</span>
-            <span class="quiz-muted">{{ option.artist }}</span>
+            <template v-if="singerTarget">
+              <span class="quiz-choice-name">{{ displayName(option.title, option.title_ko) }}</span>
+            </template>
+            <template v-else>
+              <span class="quiz-choice-name">{{ option.title }}</span>
+              <span v-if="optionKorean(option)" class="room-choice-korean">
+                {{ optionKorean(option) }}
+              </span>
+              <span class="quiz-muted">
+                <template v-if="option.original_artist">원곡 {{ option.original_artist }}</template>
+                <template v-else>{{ displayName(option.artist, option.artist_ko) }}</template>
+              </span>
+            </template>
             <span v-if="pickedBy(index).length" class="room-picked">
               <span v-for="p in pickedBy(index)" :key="p.id" :class="nameClass(p.id)">
                 {{ p.name }}
@@ -780,9 +872,25 @@ watch(
           <X v-else-if="optionState(index) === 'wrong'" class="quiz-choice-mark" />
         </button>
       </div>
-      <p v-if="choiceMode && !reveal && myChoice != null" class="quiz-muted" role="status">
-        골랐어요. 시간이 끝나면 정답을 공개해요.
-      </p>
+      <div v-if="choiceMode && !reveal" class="room-confirm">
+        <Button
+          v-if="myChoice == null"
+          size="lg"
+          :disabled="selected == null || countdown?.phase === 'ready'"
+          @click="confirmChoice"
+        >
+          <Check data-icon="inline-start" />
+          확정
+        </Button>
+        <p class="quiz-muted" role="status">
+          <template v-if="myChoice != null">
+            확정했어요. 모두 확정하면 바로 정답을 공개해요.
+          </template>
+          <template v-else-if="selected == null">보기를 고른 뒤 확정을 눌러 주세요.</template>
+          <template v-else>확정을 누르면 바꿀 수 없어요.</template>
+          확정 {{ pickedCount }}/{{ connectedCount }}명
+        </p>
+      </div>
 
       <div v-if="reveal" class="quiz-feedback room-reveal" role="status">
         <dl v-if="revealExtras.length" class="room-reveal-meta">
