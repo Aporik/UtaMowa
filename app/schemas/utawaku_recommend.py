@@ -122,7 +122,9 @@ class RecommendedSongUse(BaseModel):
     title_ko: str | None = None
     artist_name: str
     count: int
-    video_id: str | None = Field(default=None, description='커버 기준: 이 아티스트의 해당 곡 최신 커버 영상 YouTube ID')
+    video_id: str | None = Field(default=None, description='커버 기준: 이 아티스트의 해당 곡 최신 커버 영상 YouTube ID. 우타와꾸 기준: 가장 최근 공개 우타와꾸 방송 영상 ID')
+    archive_id: int | None = Field(default=None, description='우타와꾸 기준: 이 아티스트가 해당 곡을 가장 최근 부른 공개 방송 ID')
+    start_seconds: int | None = Field(default=None, description='우타와꾸 기준: 그 방송에서 곡이 시작하는 초')
 
 
 RecommendMode = Literal['specialist', 'versatile']

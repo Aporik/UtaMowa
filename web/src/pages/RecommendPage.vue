@@ -165,13 +165,22 @@ const countUnit = computed(() => (source.value === 'cover' ? '개' : '회'))
 // Matched songs: utawaku links to the setlist search; a cover with a video plays in a dialog.
 type SongUse = RecommendedArtist['top_songs'][number]
 const coverClip = ref<QuizClipTarget | null>(null)
+// Utawaku: the singer's most recent public stream of the song plays in place (search when none is
+// playable); covers: the newest cover video.
+function songUseTag(song: SongUse) {
+  if (song.video_id) return 'button'
+  return source.value === 'utawaku' ? RouterLink : 'span'
+}
 function songUseProps(song: SongUse, item: RecommendedArtist) {
-  if (source.value === 'utawaku')
-    return { to: songSearchTarget(song.song_id, song.title, item.artist_id) }
-  if (!song.video_id) return {}
+  if (!song.video_id) {
+    return source.value === 'utawaku'
+      ? { to: songSearchTarget(song.song_id, song.title, item.artist_id) }
+      : {}
+  }
+  const utawaku = source.value === 'utawaku'
   return {
     type: 'button',
-    'aria-label': `${displayName(item.name, item.name_ko)}의 ${song.title} 커버 재생`,
+    'aria-label': `${displayName(item.name, item.name_ko)}의 ${song.title} ${utawaku ? '최근 우타와꾸' : '커버'} 재생`,
     onClick: () => {
       coverClip.value = {
         title: displayName(song.title, song.title_ko),
@@ -181,9 +190,9 @@ function songUseProps(song: SongUse, item: RecommendedArtist) {
         ]
           .filter(Boolean)
           .join(' · '),
-        archiveId: null,
+        archiveId: utawaku ? (song.archive_id ?? null) : null,
         videoId: song.video_id!,
-        start: 0,
+        start: utawaku ? (song.start_seconds ?? 0) : 0,
       }
     },
   }
@@ -531,7 +540,7 @@ function songSearchTarget(songId: number, title: string, artistId: number) {
                   <ul v-if="item.top_songs.length" class="recommend-uses">
                     <li v-for="song in item.top_songs.slice(0, 2)" :key="song.song_id">
                       <component
-                        :is="source === 'utawaku' ? RouterLink : song.video_id ? 'button' : 'span'"
+                        :is="songUseTag(song)"
                         v-bind="songUseProps(song, item)"
                         class="recommend-song-use"
                         :title="
@@ -541,12 +550,21 @@ function songSearchTarget(songId: number, title: string, artistId: number) {
                         "
                       >
                         <span class="truncate">{{ displayName(song.title, song.title_ko) }}</span>
-                        <ArrowUpRight v-if="source === 'utawaku'" aria-hidden="true" />
-                        <Play v-else-if="song.video_id" aria-hidden="true" />
+                        <Play v-if="song.video_id" aria-hidden="true" />
+                        <ArrowUpRight v-else-if="source === 'utawaku'" aria-hidden="true" />
                       </component>
                       <span v-if="source !== 'cover'" class="recommend-count">
                         {{ song.count }}{{ countUnit }}
                       </span>
+                      <RouterLink
+                        v-if="source === 'utawaku'"
+                        :to="songSearchTarget(song.song_id, song.title, item.artist_id)!"
+                        class="recommend-song-search"
+                        :aria-label="`${displayName(song.title, song.title_ko)} 우타와꾸 검색`"
+                        title="검색"
+                      >
+                        <Search aria-hidden="true" />
+                      </RouterLink>
                     </li>
                   </ul>
                   <details class="recommend-disclosure">
@@ -565,9 +583,7 @@ function songSearchTarget(songId: number, title: string, artistId: number) {
                     <ul v-if="item.top_songs.length > 2" class="recommend-uses">
                       <li v-for="song in item.top_songs.slice(2)" :key="song.song_id">
                         <component
-                          :is="
-                            source === 'utawaku' ? RouterLink : song.video_id ? 'button' : 'span'
-                          "
+                          :is="songUseTag(song)"
                           v-bind="songUseProps(song, item)"
                           class="recommend-song-use"
                           :title="
@@ -577,13 +593,21 @@ function songSearchTarget(songId: number, title: string, artistId: number) {
                           "
                         >
                           <span class="truncate">{{ displayName(song.title, song.title_ko) }}</span>
-                          <ArrowUpRight v-if="source === 'utawaku'" aria-hidden="true" />
-                          <Play v-else-if="song.video_id" aria-hidden="true" />
-                          <Play v-else-if="song.video_id" aria-hidden="true" />
+                          <Play v-if="song.video_id" aria-hidden="true" />
+                          <ArrowUpRight v-else-if="source === 'utawaku'" aria-hidden="true" />
                         </component>
                         <span v-if="source !== 'cover'" class="recommend-count">
                           {{ song.count }}{{ countUnit }}
                         </span>
+                        <RouterLink
+                          v-if="source === 'utawaku'"
+                          :to="songSearchTarget(song.song_id, song.title, item.artist_id)!"
+                          class="recommend-song-search"
+                          :aria-label="`${displayName(song.title, song.title_ko)} 우타와꾸 검색`"
+                          title="검색"
+                        >
+                          <Search aria-hidden="true" />
+                        </RouterLink>
                       </li>
                     </ul>
                   </details>
@@ -794,7 +818,7 @@ function songSearchTarget(songId: number, title: string, artistId: number) {
 }
 .recommend-uses li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: baseline;
   gap: 8px;
 }
@@ -820,6 +844,23 @@ button.recommend-song-use {
   height: 12px;
   flex: none;
   color: var(--muted-foreground);
+}
+.recommend-song-search {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  align-self: center;
+  border-radius: var(--radius);
+  color: var(--muted-foreground);
+}
+.recommend-song-search:is(:hover, :focus-visible) {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.recommend-song-search svg {
+  width: 13px;
+  height: 13px;
 }
 .recommend-count {
   color: var(--muted-foreground);

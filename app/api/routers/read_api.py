@@ -204,8 +204,20 @@ def recommend_artists(response: Response, session: Annotated[Session, Depends(ge
     if not song_ids and not tags and mode != 'versatile':
         raise HTTPException(422, '곡 또는 장르를 하나 이상 선택하세요.')
     response.headers['Cache-Control'] = 'private, no-store'
-    return utawaku_recommend.recommend(recommend_index(session, source), song_ids=sorted(set(song_ids or [])),
-                                       tags=sorted(set(tags or [])), agency=agency, limit=limit, mode=mode)
+    result = utawaku_recommend.recommend(recommend_index(session, source), song_ids=sorted(set(song_ids or [])),
+                                         tags=sorted(set(tags or [])), agency=agency, limit=limit, mode=mode)
+    if source == 'utawaku':
+        # Each listed song links to the singer's most recent public stream of it, opened in place.
+        from app.repositories.quiz import latest_clips
+        clips = latest_clips(session, [(item['artist_id'], song['song_id'])
+                                       for item in result['items'] for song in item['top_songs']])
+        for item in result['items']:
+            for song in item['top_songs']:
+                clip = clips.get((item['artist_id'], song['song_id']))
+                if clip:
+                    song.update(video_id=clip['video_id'], archive_id=clip['archive_id'],
+                                start_seconds=clip['start_seconds'])
+    return result
 
 
 @router.get('/recommend/utawaku/artists/{artist_id}/profile', response_model=ArtistUtawakuProfile)

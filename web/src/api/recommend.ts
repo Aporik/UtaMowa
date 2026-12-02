@@ -94,8 +94,11 @@ export interface RecommendedArtist {
     title_ko?: string | null
     artist_name: string
     count: number
-    /** Cover source: newest cover video of this song by the artist */
+    /** Cover source: newest cover video. Utawaku source: most recent public stream of the song. */
     video_id?: string | null
+    /** Utawaku source: that stream's archive and the song's start second */
+    archive_id?: number | null
+    start_seconds?: number | null
   }[]
   feature_tags: FeatureTag[]
   balanced: boolean
