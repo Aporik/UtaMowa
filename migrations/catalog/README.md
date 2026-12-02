@@ -29,7 +29,7 @@
 | 007_avatar_jobs.sql / avatar-job-columns.json | 초기 이미지 큐 1개 표·예약 함수·아티스트/계정/소유 관계 trigger. 기존 아티스트 일괄 작업 생성이나 외부 조회 없음 |
 | 008_worldcup.sql / worldcup-columns.json | 오리지널·커버 월드컵 완료 판과 대결 기록 |
 | 009_worldcup_eight.sql | 기존 완료 판을 보존하면서 대진 규모 제약에 8강 추가 |
-| 010_quiz_title_answers.sql / quiz-title-answer-columns.json | 같이 맞추기 정답의 사람 편집본(녹음별 1행). 2026-12-02 작성, 운영 DB 미적용. 010을 허용하는 코드를 먼저 배포한 뒤 적용 |
+| 010_quiz_title_answers.sql / quiz-title-answer-columns.json | 같이 맞추기 정답의 사람 편집본(녹음별 1행). 2026-12-02 코드 배포(6b98188) 확인 후 같은 날 운영 DB에 적용, `verified: true` |
 | columns.json | 31개 표의 필드·타입·NULL 계약 |
 | runtime-columns.json | 10개 운영 표의 필드·타입·NULL 계약 |
 | expected-schema.json | 로컬 PostgreSQL에서 검증한 컬럼·제약·인덱스·트리거·함수 정의 |

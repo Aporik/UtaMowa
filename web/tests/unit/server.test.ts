@@ -175,6 +175,19 @@ test('production proxy pins its backend, serves decoded data, and survives malfo
       status: 405,
     })
     expect(await rawWrite(webPort, lyricsPath, draft)).toMatchObject({ status: 405 })
+    const answersPath = '/api/recordings/11/title-answers'
+    const answers = '{"version":null,"ko_translation":"fixture"}'
+    expect(await rawWrite(webPort, answersPath, answers, 'PUT', 'fixture-editor')).toEqual({
+      status: 200,
+      body: '{"version":1}',
+    })
+    expect(posts[2]).toMatchObject({ path: answersPath, body: answers })
+    expect(posts[2].headers['x-lyrics-editor-key']).toBe('fixture-editor')
+    expect(
+      await rawWrite(webPort, '/api/recordings/11/title-answers/x', answers, 'PUT'),
+    ).toMatchObject({
+      status: 405,
+    })
   } finally {
     // Wait for the server process to exit before removing its directory (EBUSY on Windows).
     if (child && child.exitCode === null) {

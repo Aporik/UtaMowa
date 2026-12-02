@@ -16,7 +16,12 @@
 - 실DB(개발 Neon) rollback 트랜잭션: 010 SQL 적용 → 정답 조회(파일 자료) → 등록(version 1) → 오래된 version 저장 409 → 수정(version 2) → 이력 `create`·`update` → 컬럼 계약 일치를 확인하고 전부 rollback. 이후 표가 없음을 확인했다. 운영 DB에는 010을 적용하지 않았다.
 - 로컬 API: 조회 200(파일 자료), 없는 녹음 404, 편집 키 미설정 PUT 503. 웹 `vue-tsc -b` 통과. 브라우저 화면 확인은 010 적용 전이라 저장을 제외하고 보기만 해당한다.
 
+## 운영 적용 (2026-12-02)
+
+- 코드 `6b98188` 배포 후 배포 API가 `/api/recordings/{id}/title-answers`로 응답하는 것을 확인하고 운영 DB에 `scripts/migrate_catalog.py --apply`로 010을 적용했다(`applied_versions: ["010"]`, `verified: true`). 적용 전에 이 PC의 요청 수집 worker를 010을 허용하는 코드로 다시 시작했고, 적용 후에도 작업을 계속 처리했다.
+- 적용 후 배포 API 정답 조회·곡 탐색 200, 로컬 PUT이 503 대신 버전 충돌 409를 반환하는 것을 확인했다(저장된 행 없음).
+- 배포 웹 프록시(`web/server.mjs`)가 편집 키 쓰기로 가사 PUT만 허용해 정답 PUT이 405로 막히는 것을 발견했다. 허용 경로에 `/api/recordings/{id}/title-answers`를 추가하고 `web/tests/unit/server.test.ts`에 경우를 더했다. 배포 사이트 편집 키(`LYRICS_EDITOR_KEY`)는 사용자가 Railway Variables에 설정했다.
+
 ## 남은 일
 
-- 010을 허용하는 이 코드를 배포한 뒤 운영 DB에 `scripts/migrate_catalog.py --apply`로 010 적용(배포 전에 적용하면 이전 코드의 API·worker가 개정 불일치로 멈춘다).
 - 적용 후 배포 환경에서 편집·출제 반영 확인. 파일 자료 855곡의 전체 검수는 별도.

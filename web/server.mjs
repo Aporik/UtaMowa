@@ -8,7 +8,8 @@ const port = Number(process.env.PORT || 3000)
 const backendUrl = process.env.BACKEND_URL
 const apiKey = process.env.BACKEND_API_KEY
 const distDir = resolve('dist')
-const lyricsWritePath = /^\/api\/recordings\/[1-9]\d*\/lyrics$/
+// Editor-key writes: original lyrics and the title quiz answers of one recording.
+const lyricsWritePath = /^\/api\/recordings\/[1-9]\d*\/(?:lyrics|title-answers)$/
 const roomSocketPath = '/api/quiz/rooms/ws'
 // Title quiz rooms are a local-only beta: the proxy stays closed unless explicitly enabled.
 const quizRoomsEnabled = process.env.QUIZ_ROOMS_ENABLED === 'true'
