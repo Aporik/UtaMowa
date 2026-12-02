@@ -93,7 +93,8 @@ class Room:
     listen: int = 20
     mode: str = 'chat'  # chat | choice
     source: str = 'original'  # original | cover | utawaku
-    agencies: list[str] = field(default_factory=list)
+    agencies: list[str] = field(default_factory=list)  # whole groups (pool.GROUPS)
+    artists: list[int] = field(default_factory=list)  # single singers mixed in with the groups
     players: dict[str, Player] = field(default_factory=dict)
     state: str = 'lobby'  # lobby | loading | question | reveal | finished
     questions: list[dict] = field(default_factory=list)
@@ -114,8 +115,8 @@ class Room:
         return self.questions[self.index] if 0 <= self.index < len(self.questions) else None
 
     def settings(self) -> dict:
-        return dict(count=self.count, listen_seconds=self.listen, agencies=self.agencies, mode=self.mode,
-                    source=self.source)
+        return dict(count=self.count, listen_seconds=self.listen, agencies=self.agencies, artists=self.artists,
+                    mode=self.mode, source=self.source)
 
 
 def clean_name(value: Any) -> str:
@@ -218,12 +219,14 @@ class Hub:
             raise RoomError('in_game', '게임 중에는 설정을 바꿀 수 없어요.')
         count, listen = data.get('count', room.count), data.get('listen_seconds', room.listen)
         agencies, mode = data.get('agencies', room.agencies), data.get('mode', room.mode)
-        source = data.get('source', room.source)
+        source, artists = data.get('source', room.source), data.get('artists', room.artists)
         if count not in COUNTS or listen not in LISTEN or mode not in MODES or source not in pool.SOURCES or \
-                not isinstance(agencies, list) or any(a not in pool.SELECTABLE_AGENCIES for a in agencies):
+                not isinstance(agencies, list) or any(a not in pool.GROUPS for a in agencies) or \
+                not isinstance(artists, list) or len(artists) > pool.MAX_PICKED_ARTISTS or \
+                any(type(a) is not int or a <= 0 for a in artists):
             raise RoomError('invalid_settings', '설정 값을 확인해 주세요.')
         room.count, room.listen, room.agencies, room.mode = count, listen, sorted(set(agencies)), mode
-        room.source = source
+        room.source, room.artists = source, sorted(set(artists))
         await self.broadcast_room(room)
 
     async def start(self, room: Room, player: Player) -> None:
@@ -233,7 +236,7 @@ class Hub:
         room.state = 'loading'
         await self.broadcast_room(room)
         try:
-            songs = pool.scoped(await self.load_songs(room.source), room.agencies)
+            songs = pool.scoped(await self.load_songs(room.source), room.agencies, room.artists)
             questions = pool.draw(songs, count=room.count, listen=room.listen, rng=self.rng)
         except Exception as exc:
             room.state = 'lobby'
@@ -362,6 +365,8 @@ class Hub:
             room.last_active = time.monotonic()
         if solved is not None:
             await self._reveal(room, solved)  # the snapshot carries the chat entry
+        elif entry['kind'] in ('correct', 'part'):
+            await self.broadcast_room(room)  # the snapshot shows the found answer and carries the chat entry
         else:
             await self.broadcast(room, dict(type='chat', message=entry))
 
@@ -369,6 +374,24 @@ class Hub:
     def _kinds(question: dict) -> list[str]:
         """Partial answers this question has (a clip without a known year has no year answer)."""
         return ['artist', *(['year'] if question.get('year') else [])]
+
+    def _found(self, room: Room, question: dict) -> list[dict]:
+        """Chat mode: the answers found so far, in title/singer/year order, shown to everyone as they come."""
+        song = question['song']
+        values = dict(title=dict(value=song['clean_title'], ko_translation=song.get('ko_translation'),
+                                 ko_reading=song.get('ko_reading')),
+                      artist=dict(value=song['artist']), year=dict(value=f'{question["year"]}년'))
+        who = dict(room.claimed)
+        if room.winner:
+            who['title'] = room.winner
+        found = []
+        for kind in ('title', *self._kinds(question)):
+            player = room.players.get(who.get(kind) or '')
+            if player is None:
+                continue
+            points = player.answers[room.index]['points'] if kind == 'title' else PART_POINTS[kind]
+            found.append(dict(kind=kind, player=player.id, name=player.name, points=points, **values[kind]))
+        return found
 
     @staticmethod
     def _part(question: dict, text: str) -> str | None:
@@ -445,6 +468,9 @@ class Hub:
             )
             if room.hint_shown:
                 data['question']['hint'] = question['hint']
+            if room.mode == 'chat':
+                data['question'].update(kinds=['title', *self._kinds(question)],
+                                        found=self._found(room, question))
             if room.mode == 'choice':
                 data['question'].update(
                     options=question['options'],

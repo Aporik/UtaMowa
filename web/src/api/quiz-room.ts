@@ -6,6 +6,14 @@ import { request } from './http'
 export const ROOM_COUNTS = Array.from({ length: 10 }, (_, i) => (i + 1) * 10)
 export const ROOM_LISTEN_SECONDS = [15, 20, 30] as const
 export const ROOM_AGENCIES = ['KAMITSUBAKI', 'RK Music', 'RIOT MUSIC', 'Re:AcT'] as const
+/** Pickable groups: the four agencies, then every other singer (other agencies and independents) */
+export const ROOM_OTHER_GROUP = 'others'
+export const ROOM_GROUPS = [
+  ...ROOM_AGENCIES.map((value) => ({ value, label: value })),
+  { value: ROOM_OTHER_GROUP, label: '그 외·개인' },
+] as const
+/** Most single singers one room can mix in (server limit) */
+export const ROOM_MAX_ARTISTS = 500
 export const ROOM_MAX_PLAYERS = 8
 export const ROOM_NAME_MAX = 12
 export const ROOM_CHAT_MAX = 50
@@ -31,12 +39,27 @@ export const ROOM_CHOICE_POINTS = 100
 export interface RoomPool {
   total: number
   min_songs: number
+  /** Title counts per group of ROOM_GROUPS */
   agencies: { name: string; count: number }[]
+  /** Singers with at least one askable title, most titles first */
+  artists: RoomPoolArtist[]
+}
+export interface RoomPoolArtist {
+  id: number
+  name: string
+  name_ko: string | null
+  /** One of ROOM_GROUPS */
+  group: string
+  agency: string | null
+  count: number
 }
 export interface RoomSettings {
   count: number
   listen_seconds: number
+  /** Whole groups (ROOM_GROUPS values); nothing picked in both lists means every song */
   agencies: string[]
+  /** Single singers mixed in with the groups */
+  artists: number[]
   mode: RoomMode
   source: RoomSource
 }
@@ -76,6 +99,22 @@ export interface RoomQuestion {
   /** choice mode only */
   options?: RoomOption[]
   my_choice?: number | null
+  /** chat mode: answers this question has (no year when the clip's year is unknown) */
+  kinds?: RoomFoundKind[]
+  /** chat mode: answers found so far, shown to everyone as soon as someone types them */
+  found?: RoomFound[]
+}
+export type RoomFoundKind = 'title' | 'artist' | 'year'
+export interface RoomFound {
+  kind: RoomFoundKind
+  player: string
+  name: string
+  points: number
+  /** clean title, singer name or "2024년" */
+  value: string
+  /** title only */
+  ko_translation?: string | null
+  ko_reading?: string | null
 }
 export interface RoomSong {
   title: string
@@ -147,7 +186,8 @@ export function roomPool(source: RoomSource = 'original', signal?: AbortSignal):
     return Promise.resolve({
       total: 0,
       min_songs: 4,
-      agencies: ROOM_AGENCIES.map((name) => ({ name, count: 0 })),
+      agencies: ROOM_GROUPS.map((g) => ({ name: g.value, count: 0 })),
+      artists: [],
     })
   return request<RoomPool>(`/api/quiz/rooms/pool?source=${source}`, signal)
 }

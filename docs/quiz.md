@@ -2,7 +2,7 @@
 
 최종 확인 2026-11-30(추천 태그 병합 후). 로컬에서만 확인했고 운영에는 배포하지 않았다. [작업 기록](records/backend/quiz-2026-11-30.md)
 
-웹 `/quiz`의 탭이다. 취향 유형 테스트·누가 불렀게?는 조회 전용이며 서버에 결과를 저장하지 않는다. 세 번째 탭 같이 맞추기(베타, 2026-12-01, 로컬 개발 서버에서만 보이고 백엔드는 `QUIZ_ROOMS_ENABLED=true`일 때만 동작)는 아래와 [020](../specs/020-quiz-rooms/spec.md)을 따른다. 진행 상태는 브라우저 localStorage(`utamowa-taste-quiz`, `utamowa-singer-quiz`)에만 둔다. 개인 정보를 받지 않는다.
+웹 `/quiz`의 탭이다. 취향 유형 테스트·누가 불렀게?는 조회 전용이며 서버에 결과를 저장하지 않는다. 같이 맞추기(2026-12-01 로컬 베타, 2026-12-02 운영 공개, `QUIZ_ROOMS_ENABLED=false`로 닫음)는 아래와 [020](../specs/020-quiz-rooms/spec.md)을 따른다. 진행 상태는 브라우저 localStorage(`utamowa-taste-quiz`, `utamowa-singer-quiz`)에만 둔다. 개인 정보를 받지 않는다.
 
 ## 취향 유형 테스트
 

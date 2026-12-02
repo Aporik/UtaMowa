@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// "같이 맞추기" (beta): friends join a room by code or invite link and hear the same original-song MV
+// "같이 맞추기": friends join a room by code or invite link and hear the same original-song MV
 // clip at the same time. Chat mode: type the title; the first correct answer scores (faster scores
 // more) and reveals it, wrong guesses stay in the chat. Choice mode: pick one of four titles; every
 // correct pick scores when time runs out. Nothing is saved.
@@ -15,14 +15,19 @@ import {
   LogOut,
   Play,
   RotateCcw,
+  Search,
   Send,
+  SlidersHorizontal,
   Users,
+  Volume2,
+  VolumeX,
   WifiOff,
   X,
 } from '@lucide/vue'
 import {
-  ROOM_AGENCIES,
   ROOM_CHAT_MAX,
+  ROOM_GROUPS,
+  ROOM_MAX_ARTISTS,
   ROOM_CHOICE_POINTS,
   ROOM_PART_LABELS,
   ROOM_PART_POINTS,
@@ -35,8 +40,21 @@ import {
   ROOM_NAME_MAX,
   roomInviteUrl,
   roomPool,
+  type RoomFoundKind,
+  type RoomPoolArtist,
   type RoomSettings,
 } from '@/api/quiz-room'
+import { displayName } from '@/lib/display-name'
+import { playRoomSound } from '@/lib/room-sounds'
+import {
+  groupState,
+  isArtistPicked,
+  pickedInGroup,
+  scopeTitleCount,
+  toggleArtist as nextArtistScope,
+  toggleGroup as nextGroupScope,
+  type RoomScope,
+} from '@/lib/quiz-room-scope'
 import { isMock } from '@/api/config'
 import { useResource } from '@/composables/useResource'
 import { useQuizRoom } from '@/composables/useQuizRoom'
@@ -48,6 +66,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 const NAME_KEY = 'utamowa-room-name'
+const SOUND_KEY = 'utamowa-room-sound'
 const route = useRoute()
 const router = useRouter()
 const { room, me, status, error, errorCode, chat, isHost, serverNow, create, join, leave, send } =
@@ -115,20 +134,56 @@ async function copyInvite() {
 function changeSettings(patch: Partial<RoomSettings>) {
   send({ type: 'settings', settings: patch })
 }
-function toggleAgency(agency: string) {
-  const current = room.value?.settings.agencies ?? []
-  changeSettings({
-    agencies: current.includes(agency) ? current.filter((a) => a !== agency) : [...current, agency],
-  })
+// Scope: whole groups and single singers, mixed (see lib/quiz-room-scope.ts).
+const scope = computed<RoomScope>(() => ({
+  agencies: room.value?.settings.agencies ?? [],
+  artists: room.value?.settings.artists ?? [],
+}))
+const poolArtists = computed<RoomPoolArtist[]>(() => pool.value?.artists ?? [])
+function setScope(next: RoomScope) {
+  if (next.artists.length > ROOM_MAX_ARTISTS) return
+  changeSettings({ agencies: next.agencies, artists: next.artists })
 }
-const scopeCount = computed(() => {
-  const picked = room.value?.settings.agencies ?? []
-  if (!pool.value) return null
-  if (!picked.length) return pool.value.total
-  return pool.value.agencies
-    .filter((a) => picked.includes(a.name))
-    .reduce((sum, a) => sum + a.count, 0)
+function toggleGroup(group: string) {
+  setScope(nextGroupScope(scope.value, group, poolArtists.value))
+}
+function toggleArtist(artist: RoomPoolArtist) {
+  setScope(nextArtistScope(scope.value, artist, poolArtists.value))
+}
+function groupCount(group: string) {
+  return pool.value?.agencies.find((a) => a.name === group)?.count ?? 0
+}
+function groupLabel(group: string) {
+  return ROOM_GROUPS.find((g) => g.value === group)?.label ?? group
+}
+function groupPressed(group: string) {
+  const state = groupState(scope.value, group, poolArtists.value)
+  return state === 'all' ? 'true' : state === 'some' ? 'mixed' : 'false'
+}
+function groupSize(group: string) {
+  return poolArtists.value.filter((a) => a.group === group).length
+}
+const scopeEmpty = computed(() => !scope.value.agencies.length && !scope.value.artists.length)
+const scopeCount = computed(() =>
+  pool.value
+    ? scopeTitleCount(scope.value, pool.value.total, pool.value.agencies, poolArtists.value)
+    : null,
+)
+// Singer picker: one group at a time, or matches from every group while searching.
+const pickerOpen = ref(false)
+const pickerGroup = ref<string>(ROOM_GROUPS[0].value)
+const pickerQuery = ref('')
+const searching = computed(() => !!pickerQuery.value.trim())
+const pickerArtists = computed(() => {
+  const q = pickerQuery.value.trim().toLowerCase()
+  if (!q) return poolArtists.value.filter((a) => a.group === pickerGroup.value)
+  return poolArtists.value.filter((a) =>
+    [a.name, a.name_ko ?? ''].some((n) => n.toLowerCase().includes(q)),
+  )
 })
+const pickedArtistCount = computed(
+  () => poolArtists.value.filter((a) => isArtistPicked(scope.value, a)).length,
+)
 const hostName = computed(
   () => room.value?.players.find((p) => p.id === room.value?.host)?.name ?? '',
 )
@@ -184,6 +239,69 @@ function pointsOf(playerId: string) {
     .reduce((sum, p) => sum + p.points, 0)
   return (reveal.value?.winner?.player === playerId ? reveal.value.winner.points : 0) + parts
 }
+// Chat mode: title, singer and year slots fill in for everyone as soon as someone types them.
+const FOUND_LABELS: Record<RoomFoundKind, string> = { title: '제목', artist: '가수', year: '' }
+function foundLabel(kind: RoomFoundKind) {
+  return kind === 'year' ? source.value.year : FOUND_LABELS[kind]
+}
+const foundSlots = computed(() => {
+  const q = question.value
+  if (!q?.kinds) return []
+  return q.kinds.map((kind) => ({ kind, found: q.found?.find((f) => f.kind === kind) ?? null }))
+})
+
+// Sound effects: each correct title/singer/year line, and the viewer's own pick in the choice mode.
+function loadSound() {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+const soundOn = ref(loadSound())
+function toggleSound() {
+  soundOn.value = !soundOn.value
+  try {
+    localStorage.setItem(SOUND_KEY, soundOn.value ? 'on' : 'off')
+  } catch {
+    /* the choice is just not remembered */
+  }
+  if (soundOn.value) playRoomSound('part')
+}
+// Lines already on screen when joining are not replayed.
+let heardChat = Number.POSITIVE_INFINITY
+watch(
+  chat,
+  (lines) => {
+    const last = lines[lines.length - 1]?.id ?? 0
+    if (!room.value) {
+      heardChat = Number.POSITIVE_INFINITY
+      return
+    }
+    if (heardChat === Number.POSITIVE_INFINITY) {
+      heardChat = last
+      return
+    }
+    for (const line of lines) {
+      if (line.id <= heardChat) continue
+      if (soundOn.value && (line.kind === 'correct' || line.kind === 'part'))
+        playRoomSound(line.kind === 'correct' ? 'title' : 'part', line.player === me.value)
+    }
+    heardChat = Math.max(heardChat, last)
+  },
+  { immediate: true },
+)
+let heardReveal = -1
+watch(
+  () => (choiceMode.value && reveal.value ? room.value?.index : null),
+  (index) => {
+    if (index == null || index === heardReveal) return
+    heardReveal = index
+    if (soundOn.value && myResult.value)
+      playRoomSound(myResult.value.correct ? 'title' : 'wrong', true)
+  },
+)
+
 const revealExtras = computed(() => {
   const song = reveal.value?.song
   if (!song) return []
@@ -243,7 +361,6 @@ watch(
       친구들과 같은 방에 들어가 오리지널 곡 MV·커버·우타와꾸를 같은 시간에 듣고 제목을 맞혀요.
       채팅에 제목을 먼저 치는 사람이 점수를 얻는 방식과, 4지선다로 고르고 시간이 끝나면 맞힌 사람
       모두 점수를 얻는 방식 중에서 방장이 골라요.
-      <span class="room-beta">베타</span>
     </p>
     <FieldGroup>
       <Field>
@@ -304,6 +421,17 @@ watch(
         </template>
       </p>
       <div class="room-status-actions">
+        <Button
+          variant="ghost"
+          size="sm"
+          :aria-pressed="soundOn"
+          :aria-label="soundOn ? '효과음 끄기' : '효과음 켜기'"
+          :title="soundOn ? '효과음 끄기' : '효과음 켜기'"
+          @click="toggleSound"
+        >
+          <Volume2 v-if="soundOn" aria-hidden="true" />
+          <VolumeX v-else aria-hidden="true" />
+        </Button>
         <span v-if="status === 'reconnecting'" class="room-offline" role="status">
           <WifiOff aria-hidden="true" />
           다시 연결 중…
@@ -420,37 +548,105 @@ watch(
             <button
               type="button"
               class="quiz-agency-chip"
-              :aria-pressed="room.settings.agencies.length === 0"
+              :aria-pressed="scopeEmpty"
               :disabled="!isHost"
-              @click="changeSettings({ agencies: [] })"
+              @click="setScope({ agencies: [], artists: [] })"
             >
-              <Check
-                v-if="room.settings.agencies.length === 0"
-                class="quiz-agency-check"
-                aria-hidden="true"
-              />
+              <Check v-if="scopeEmpty" class="quiz-agency-check" aria-hidden="true" />
               전체
               <span v-if="pool" class="quiz-agency-count">{{ pool.total }}곡</span>
             </button>
             <button
-              v-for="agency in ROOM_AGENCIES"
-              :key="agency"
+              v-for="group in ROOM_GROUPS"
+              :key="group.value"
               type="button"
               class="quiz-agency-chip"
-              :aria-pressed="room.settings.agencies.includes(agency)"
+              :aria-pressed="groupPressed(group.value)"
               :disabled="!isHost"
-              @click="toggleAgency(agency)"
+              @click="toggleGroup(group.value)"
             >
               <Check
-                v-if="room.settings.agencies.includes(agency)"
+                v-if="groupPressed(group.value) === 'true'"
                 class="quiz-agency-check"
                 aria-hidden="true"
               />
-              {{ agency }}
-              <span v-if="pool" class="quiz-agency-count">
-                {{ pool.agencies.find((a) => a.name === agency)?.count ?? 0 }}곡
+              {{ group.label }}
+              <span v-if="groupPressed(group.value) === 'mixed'" class="quiz-agency-count">
+                {{ pickedInGroup(scope, group.value, poolArtists) }}/{{ groupSize(group.value) }}명
+              </span>
+              <span v-else-if="pool" class="quiz-agency-count">
+                {{ groupCount(group.value) }}곡
               </span>
             </button>
+          </div>
+          <button
+            type="button"
+            class="room-artist-toggle"
+            :aria-expanded="pickerOpen"
+            aria-controls="room-artist-picker"
+            :disabled="!pool || !poolArtists.length"
+            @click="pickerOpen = !pickerOpen"
+          >
+            <SlidersHorizontal aria-hidden="true" />
+            아티스트별로 고르기
+            <span v-if="!scopeEmpty" class="quiz-agency-count">
+              {{ pickedArtistCount }}명 선택됨
+            </span>
+          </button>
+          <div v-if="pickerOpen && pool" id="room-artist-picker" class="room-artist-picker">
+            <div class="room-artist-search">
+              <Search aria-hidden="true" />
+              <Input
+                v-model="pickerQuery"
+                type="search"
+                placeholder="아티스트 이름 검색(모든 그룹)"
+                aria-label="아티스트 이름 검색"
+              />
+            </div>
+            <div v-if="!searching" class="room-artist-tabs" role="tablist" aria-label="그룹">
+              <button
+                v-for="group in ROOM_GROUPS"
+                :key="group.value"
+                type="button"
+                role="tab"
+                class="room-artist-tab"
+                :aria-selected="pickerGroup === group.value"
+                @click="pickerGroup = group.value"
+              >
+                {{ group.label }}
+                <span class="quiz-agency-count">
+                  {{ pickedInGroup(scope, group.value, poolArtists) }}/{{ groupSize(group.value) }}
+                </span>
+              </button>
+            </div>
+            <div class="quiz-agency-chips room-artist-chips" role="group" aria-label="아티스트">
+              <button
+                v-for="artist in pickerArtists"
+                :key="artist.id"
+                type="button"
+                class="quiz-agency-chip"
+                :aria-pressed="isArtistPicked(scope, artist)"
+                :disabled="!isHost"
+                :title="artist.agency ?? '소속 없음'"
+                @click="toggleArtist(artist)"
+              >
+                <Check
+                  v-if="isArtistPicked(scope, artist)"
+                  class="quiz-agency-check"
+                  aria-hidden="true"
+                />
+                {{ displayName(artist.name, artist.name_ko) }}
+                <span v-if="searching" class="quiz-agency-count">
+                  {{ groupLabel(artist.group) }}
+                </span>
+                <span class="quiz-agency-count">{{ artist.count }}곡</span>
+              </button>
+              <p v-if="!pickerArtists.length" class="worldcup-hint">맞는 아티스트가 없어요.</p>
+            </div>
+            <p class="worldcup-hint">
+              그룹과 아티스트를 섞어서 고를 수 있어요. 그룹 전체를 고른 뒤 한 명을 빼면 나머지만
+              남아요.
+            </p>
           </div>
           <p class="worldcup-hint">
             <template v-if="poolError">{{ poolError }}</template>
@@ -514,6 +710,34 @@ watch(
           <span v-else>남은 시간 {{ countdown?.seconds }}초 · 채팅으로 제목을 입력하세요</span>
         </template>
       </h2>
+      <ul v-if="!reveal && foundSlots.length" class="room-found" aria-label="맞힌 답">
+        <li
+          v-for="slot in foundSlots"
+          :key="slot.kind"
+          class="room-found-slot"
+          :class="{ 'room-found-done': slot.found }"
+        >
+          <span class="room-found-label">{{ foundLabel(slot.kind) }}</span>
+          <template v-if="slot.found">
+            <span class="room-found-value">
+              <strong>{{ slot.found.value }}</strong>
+              <span
+                v-if="slot.kind === 'title' && (slot.found.ko_translation || slot.found.ko_reading)"
+                class="quiz-muted"
+              >
+                {{ [slot.found.ko_translation, slot.found.ko_reading].filter(Boolean).join(' · ') }}
+              </span>
+            </span>
+            <span class="room-found-by">
+              <span :class="nameClass(slot.found.player)">{{ slot.found.name }}</span>
+              +{{ slot.found.points }}
+            </span>
+          </template>
+          <span v-else class="room-found-value room-found-empty" aria-label="아직 못 맞혔어요">
+            ?
+          </span>
+        </li>
+      </ul>
       <p v-if="question.hint?.length && !reveal" class="room-hint" role="status">
         초성 힌트
         <span v-for="row in question.hint" :key="row.label" class="room-hint-row">

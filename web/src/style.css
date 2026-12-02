@@ -4241,9 +4241,144 @@ button.original-song-thumb {
   background: var(--primary);
   color: var(--primary-foreground);
 }
+.quiz-agency-chip[aria-pressed='mixed'] {
+  border-color: var(--primary);
+  border-style: dashed;
+  background: color-mix(in oklab, var(--primary) 12%, var(--card));
+}
 .quiz-agency-count {
   font-weight: 500;
   opacity: 0.7;
+}
+.room-found {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.room-found-slot {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.room-found-done {
+  border-style: solid;
+  border-color: color-mix(in oklab, var(--quiz-correct) 60%, var(--border));
+  background: color-mix(in oklab, var(--quiz-correct) 10%, var(--card));
+  animation: room-found-pop 260ms ease-out;
+}
+.room-found-label {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.room-found-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.room-found-empty {
+  color: var(--muted-foreground);
+  font-weight: 700;
+}
+.room-found-by {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@keyframes room-found-pop {
+  from {
+    transform: scale(0.97);
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-found-done {
+    animation: none;
+  }
+}
+.room-artist-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.room-artist-toggle:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.room-artist-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.room-artist-toggle svg,
+.room-artist-search svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.room-artist-picker {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--muted) 40%, var(--card));
+}
+.room-artist-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+}
+.room-artist-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+.room-artist-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.room-artist-tab[aria-selected='true'] {
+  border-bottom-color: var(--primary);
+  color: var(--foreground);
+}
+.room-artist-tab:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.room-artist-chips {
+  max-height: 280px;
+  overflow-y: auto;
 }
 .quiz-agency-check {
   width: 14px;
@@ -4817,10 +4952,6 @@ button.original-song-thumb {
 .game-entry-card[data-game='room'] {
   --game-tone: oklch(0.64 0.14 168);
 }
-.game-entry-card--beta {
-  border-style: dashed;
-  background-color: color-mix(in oklab, var(--muted) 32%, var(--card));
-}
 @media (hover: hover) {
   .game-entry-card:hover {
     border-color: color-mix(in oklab, var(--game-tone) 46%, var(--border));
@@ -4928,9 +5059,6 @@ button.original-song-thumb {
 .game-entry-card:hover .game-entry-chevron,
 .game-entry-card:focus-within .game-entry-chevron {
   color: color-mix(in oklab, var(--game-tone) 64%, var(--foreground));
-}
-.games-beta-section {
-  max-width: 840px;
 }
 @media (max-width: 768px) {
   .game-entry-card {

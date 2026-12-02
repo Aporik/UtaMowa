@@ -35,8 +35,12 @@ from app.services import quiz as quiz_service
 from app.services.catalog_read import CatalogRead
 
 TTL_SECONDS = 600
-# Agencies that can be picked on their own, like "누가 불렀게?"; everyone else is under "all".
+# Agencies that can be picked on their own, like "누가 불렀게?"; every other singer (other agencies and
+# independents) is in the OTHER group. Single singers of any group can also be picked and mixed.
 SELECTABLE_AGENCIES = ('KAMITSUBAKI', 'RK Music', 'RIOT MUSIC', 'Re:AcT')
+OTHER = 'others'
+GROUPS = (*SELECTABLE_AGENCIES, OTHER)
+MAX_PICKED_ARTISTS = 500
 MIN_SONGS = 4
 INTRO_SECONDS = 15
 OUTRO_SECONDS = 10
@@ -64,6 +68,7 @@ class Song:
     offset: int = 0  # where the song starts in the video (utawaku: setlist time)
     aliases: tuple[str, ...] = ()  # song aliases, accepted as titles
     original_artist: str | None = None  # covers and utawaku: who released the song
+    groups: frozenset[str] = frozenset()  # GROUPS the singers belong to (OTHER for unknown singers)
 
     @property
     def key(self) -> str:
@@ -100,6 +105,16 @@ def _artists(session) -> dict[int, dict]:
             for artist_id, name, agency, others in rows}
 
 
+def group_of(agency: str | None) -> str:
+    return agency if agency in SELECTABLE_AGENCIES else OTHER
+
+
+def song_groups(song: Song) -> frozenset[str]:
+    if song.groups:
+        return song.groups
+    return frozenset(a for a in song.agencies if a in SELECTABLE_AGENCIES) or frozenset({OTHER})
+
+
 def _song_info(session, song_ids) -> dict[int, dict]:
     """Song master title, Korean title, aliases, original singer and the recording that has answer data."""
     songs = quiz_repository.songs(session, song_ids)
@@ -113,6 +128,7 @@ def _sung(song: dict, artist: dict, artist_id: int, **fields) -> Song:
     return Song(recording_id=song['recording_id'], title=song['title'], title_ko=song['title_ko'],
                 artist=artist['name'], artist_ids=frozenset({artist_id}),
                 agencies=frozenset({artist['agency']} - {None}), artist_names=artist['names'],
+                groups=frozenset({group_of(artist['agency'])}),
                 aliases=song['aliases'], original_artist=song['original_artist'], **fields)
 
 
@@ -167,6 +183,9 @@ def _load_original(session) -> list[Song]:
         songs.append(Song(video_id=video_id, recording_id=item.get('recording_id'), title=title, title_ko=(item.get('title_ko') or '').strip() or None,
                           artist=' · '.join(names), artist_ids=frozenset(a for a, _ in matched),
                           agencies=frozenset(g for _, g in matched if g), duration=int(duration),
+                          # A credited name without an artist row counts as OTHER.
+                          groups=frozenset({group_of(g) for _, g in matched}
+                                           | ({OTHER} if any(not by_name.get(n) for n in names) else set())),
                           artist_names=tuple(dict.fromkeys([*names, *(n for a, _ in matched for n in artists[a]['names'])])),
                           year=years.get(video_id)))
     return songs
@@ -175,16 +194,38 @@ def _load_original(session) -> list[Song]:
 _LOADERS = dict(original=_load_original, cover=_load_cover, utawaku=_load_utawaku)
 
 
-def summary(songs: list[Song]) -> dict:
-    """Distinct askable titles (a cover or utawaku song has many clips but is asked once per round)."""
+def summary(songs: list[Song], artists: dict[int, dict] | None = None) -> dict:
+    """Distinct askable titles (a cover or utawaku song has many clips but is asked once per round),
+    per group and per singer. `artists` (id -> name, name_ko, agency) names the singers; others are left out."""
     answers = title_answers()
     askable = [s for s in songs if answer_entry(s, answers) is not None]
+    per_artist: dict[int, set[str]] = {}
+    for song in askable:
+        for artist_id in song.artist_ids:
+            per_artist.setdefault(artist_id, set()).add(song.key)
+    singers = [dict(id=artist_id, name=artists[artist_id]['name'], name_ko=artists[artist_id].get('name_ko'),
+                    group=group_of(artists[artist_id]['agency']), agency=artists[artist_id]['agency'],
+                    count=len(keys))
+               for artist_id, keys in per_artist.items() if artists and artist_id in artists]
+    singers.sort(key=lambda a: (-a['count'], a['name']))
     return dict(total=len({s.key for s in askable}), min_songs=MIN_SONGS, agencies=[
-        dict(name=name, count=len({s.key for s in askable if name in s.agencies})) for name in SELECTABLE_AGENCIES])
+        dict(name=name, count=len({s.key for s in askable if name in song_groups(s)})) for name in GROUPS],
+        artists=singers)
 
 
-def scoped(songs: list[Song], agencies: list[str]) -> list[Song]:
-    return [s for s in songs if not agencies or s.agencies & set(agencies)]
+def scoped(songs: list[Song], agencies: list[str], artists: list[int] | None = None) -> list[Song]:
+    """Songs of the picked groups or of the picked singers (either matches); everything when nothing is picked."""
+    groups, picked = set(agencies), set(artists or ())
+    if not groups and not picked:
+        return list(songs)
+    return [s for s in songs if song_groups(s) & groups or s.artist_ids & picked]
+
+
+def artist_names(session) -> dict[int, dict]:
+    """artist_id -> native name, Korean name and agency, for the setup screen."""
+    rows = session.execute(text("""SELECT a.id,a.name_native,a.name_ko,g.name_native FROM artists a
+            LEFT JOIN agencies g ON g.id=a.agency_id AND g.archived_at IS NULL WHERE a.archived_at IS NULL"""))
+    return {artist_id: dict(name=name, name_ko=name_ko, agency=agency) for artist_id, name, name_ko, agency in rows}
 
 
 def clip_start(song: Song, listen: int, rng: random.Random) -> int:

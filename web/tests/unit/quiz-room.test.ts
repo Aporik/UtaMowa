@@ -49,7 +49,7 @@ const snapshot = {
   code: 'ABCDE',
   state: 'lobby',
   host: 'p1',
-  settings: { count: 10, listen_seconds: 20, agencies: [], mode: 'chat', source: 'original' },
+  settings: { count: 10, listen_seconds: 20, agencies: [], artists: [], mode: 'chat', source: 'original' },
   index: -1,
   total: 0,
   server_now: 0,

@@ -36,7 +36,7 @@ export const router = createRouter({
       redirect: (to) => {
         if (to.query.view === 'singer') return { path: '/games/singer' }
         if (to.query.view === 'taste') return { path: '/games/taste' }
-        if (import.meta.env.DEV && (to.query.view === 'room' || to.query.room))
+        if (to.query.view === 'room' || to.query.room)
           return {
             path: '/games/room',
             query: to.query.room ? { room: to.query.room } : undefined,

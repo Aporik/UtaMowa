@@ -48,6 +48,27 @@ def test_draw_needs_four_titles_and_scope_filters_agencies():
     assert pool.clip_start(song(1, duration=40), 30, random.Random(1)) == 10  # short MV: as late as fits
 
 
+def test_scope_mixes_groups_single_singers_and_others(monkeypatch):
+    monkeypatch.setattr(pool, 'title_answers', lambda: ANSWERS)
+    solo = dataclasses.replace(song(300, artist='D', agency=None), agencies=frozenset())
+    other_agency = song(301, artist='E', agency='Other Label')
+    songs = [*SONGS, solo, other_agency]
+    c_id, a_id = hash('C') % 1000, hash('A') % 1000
+    assert len(pool.scoped(songs, [])) == len(songs)
+    assert {s.recording_id for s in pool.scoped(songs, ['others'])} == {300, 301}
+    mixed = pool.scoped(songs, ['others'], [c_id, a_id])  # group + singers of two other groups
+    assert {s.artist for s in mixed} == {'A', 'C', 'D', 'E'}
+    assert {s.artist for s in pool.scoped(songs, [], [c_id])} == {'C'}
+    artists = {c_id: dict(name='C', name_ko='씨', agency='RK Music'),
+               hash('D') % 1000: dict(name='D', name_ko=None, agency=None)}
+    summary = pool.summary(songs, artists)
+    assert [g['name'] for g in summary['agencies']] == [*pool.SELECTABLE_AGENCIES, 'others']
+    assert {g['name']: g['count'] for g in summary['agencies']}['others'] == 2
+    assert summary['artists'] == [dict(id=c_id, name='C', name_ko='씨', group='RK Music', agency='RK Music', count=3),
+                                  dict(id=hash('D') % 1000, name='D', name_ko=None, group='others', agency=None,
+                                       count=1)]
+
+
 def test_distractors_prefer_same_singer():
     answer = SONGS[1]
     picked = pool.distractors(answer, SONGS, random.Random(3))
@@ -279,6 +300,14 @@ def test_room_source_setting_picks_the_loader(monkeypatch):
             await hub.update_settings(room, host, dict(count=5))  # 10..100 by tens
         await hub.update_settings(room, host, dict(source='utawaku', count=100))
         assert inbox.last()['room']['settings']['source'] == 'utawaku'
+        for bad in (['x'], [0], ['1'], list(range(1, pool.MAX_PICKED_ARTISTS + 2))):
+            with pytest.raises(RoomError):
+                await hub.update_settings(room, host, dict(artists=bad))
+        with pytest.raises(RoomError):
+            await hub.update_settings(room, host, dict(agencies=['Unknown']))
+        await hub.update_settings(room, host, dict(agencies=['others'], artists=[7, 3, 7]))
+        assert inbox.last()['room']['settings']['artists'] == [3, 7]
+        await hub.update_settings(room, host, dict(agencies=[], artists=[]))
         await hub.start(room, host)
         assert asked == ['utawaku'] and len(room.questions) == 15  # fewer songs than asked: all of them
         room.timer.cancel()
@@ -338,16 +367,21 @@ def test_chat_title_singer_and_year_score_in_any_order(monkeypatch):
         _, guest = await hub.join(room.code, '게스트', None, guest_inbox)
         await hub.update_settings(room, host, dict(count=10, listen_seconds=15))
         await hub.start(room, host)
+        snap = host_inbox.last()['room']
+        assert snap['question']['kinds'] == ['title', 'artist', 'year'] and snap['question']['found'] == []
         await hub.chat(room, guest, dict(text='카피 바라'))  # any name or alias of the singer, spacing ignored
-        line = host_inbox.last('chat')['message']
+        snap = host_inbox.last()['room']  # a found answer comes with the snapshot, shown to everyone at once
+        line = snap['chat'][-1]
         assert line['kind'] == 'part' and line['text'] == '게스트님 가수 정답! +300' and room.state == 'question'
+        assert snap['question']['found'] == [dict(kind='artist', player=guest.id, name='게스트', points=300,
+                                                  value='カピバラ')]
         with pytest.raises(RoomError) as taken:
             await hub.chat(room, host, dict(text='capy'))  # already claimed: refused privately
         assert taken.value.code == 'claimed'
         await hub.chat(room, host, dict(text='2023'))  # wrong year is a plain guess
         assert host_inbox.last('chat')['message']['kind'] == 'chat'
         await hub.chat(room, host, dict(text='2024년'))
-        assert host_inbox.last('chat')['message']['text'] == '호스트님 연도 정답! +100'
+        assert host_inbox.last()['room']['chat'][-1]['text'] == '호스트님 연도 정답! +100'
         await hub.chat(room, guest, dict(text=title_of(room)))  # all three found: reveal at once
         snap = host_inbox.last()['room']
         assert snap['state'] == 'reveal'
@@ -359,6 +393,9 @@ def test_chat_title_singer_and_year_score_in_any_order(monkeypatch):
         assert room.claimed == {}  # each question starts over
         await hub.chat(room, host, dict(text=title_of(room)))  # title first this time
         assert room.state == 'question' and room.winner == host.id
+        found = guest_inbox.last()['room']['question']['found']
+        assert [(f['kind'], f['name']) for f in found] == [('title', '호스트')]
+        assert found[0]['value'] == title_of(room) and found[0]['points'] > quiz_rooms.BASE_POINTS
         await hub.chat(room, guest, dict(text='2024'))
         assert room.state == 'question'
         with pytest.raises(RoomError) as taken:
@@ -444,7 +481,7 @@ def test_websocket_create_join_and_api_key(monkeypatch):
     with client.websocket_connect('/api/quiz/rooms/ws') as host:
         host.send_json(dict(type='start'))
         assert host.receive_json()['code'] == 'not_joined'
-        host.send_text('x' * 3000)
+        host.send_text('x' * (router_module.MAX_MESSAGE_BYTES + 1))
         assert host.receive_json()['code'] == 'too_large'
         host.send_json(dict(type='create', name='호스트'))
         welcome = host.receive_json()

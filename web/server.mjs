@@ -11,8 +11,8 @@ const distDir = resolve('dist')
 // Editor-key writes: original lyrics and the title quiz answers of one recording.
 const lyricsWritePath = /^\/api\/recordings\/[1-9]\d*\/(?:lyrics|title-answers)$/
 const roomSocketPath = '/api/quiz/rooms/ws'
-// Title quiz rooms are a local-only beta: the proxy stays closed unless explicitly enabled.
-const quizRoomsEnabled = process.env.QUIZ_ROOMS_ENABLED === 'true'
+// Title quiz rooms are open since 2026-12-02; QUIZ_ROOMS_ENABLED=false closes the proxy.
+const quizRoomsEnabled = process.env.QUIZ_ROOMS_ENABLED !== 'false'
 
 class BodyTooLarge extends Error {}
 
@@ -46,7 +46,8 @@ function serveFile(response, filePath) {
   response.writeHead(200, {
     'Content-Type': mimeTypes[extname(filePath)] || 'application/octet-stream',
     'Cache-Control': filePath.startsWith(resolve(distDir, 'assets') + sep)
-      ? 'public, max-age=31536000, immutable' : 'no-cache',
+      ? 'public, max-age=31536000, immutable'
+      : 'no-cache',
   })
   createReadStream(filePath).pipe(response)
 }
@@ -54,7 +55,9 @@ function serveFile(response, filePath) {
 async function proxyApi(request, response, path, write = false, lyricsEdit = false) {
   if (!backendUrl) {
     response.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' })
-    response.end(JSON.stringify({ detail: 'BACKEND_URL is not configured for the frontend service.' }))
+    response.end(
+      JSON.stringify({ detail: 'BACKEND_URL is not configured for the frontend service.' }),
+    )
     return
   }
 
@@ -84,13 +87,24 @@ async function proxyApi(request, response, path, write = false, lyricsEdit = fal
 
   try {
     const upstream = await fetch(target, {
-      method: request.method, headers, body: requestBody, ...(lyricsEdit ? { redirect: 'error' } : {}),
+      method: request.method,
+      headers,
+      body: requestBody,
+      ...(lyricsEdit ? { redirect: 'error' } : {}),
     })
     const body = Buffer.from(await upstream.arrayBuffer())
     const upstreamHeaders = {}
     for (const [name, value] of upstream.headers) {
-      if (!['connection', 'keep-alive', 'transfer-encoding', 'content-encoding', 'content-length'].includes(name.toLowerCase())
-          && !(upstream.headers.has('content-encoding') && name.toLowerCase() === 'etag')) {
+      if (
+        ![
+          'connection',
+          'keep-alive',
+          'transfer-encoding',
+          'content-encoding',
+          'content-length',
+        ].includes(name.toLowerCase()) &&
+        !(upstream.headers.has('content-encoding') && name.toLowerCase() === 'etag')
+      ) {
         upstreamHeaders[name] = value
       }
     }
@@ -118,7 +132,10 @@ const server = createServer(async (request, response) => {
         return
       }
       if (!['GET', 'HEAD'].includes(method)) {
-        response.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'application/json; charset=utf-8' })
+        response.writeHead(405, {
+          Allow: 'GET, HEAD',
+          'Content-Type': 'application/json; charset=utf-8',
+        })
         response.end(JSON.stringify({ detail: 'Read-only frontend proxy' }))
         return
       }
@@ -128,8 +145,11 @@ const server = createServer(async (request, response) => {
 
     const relativePath = normalize(decodeURIComponent(pathname)).replace(/^[\\/]+/, '')
     const candidate = resolve(distDir, relativePath || 'index.html')
-    if ((candidate === distDir || candidate.startsWith(distDir + sep))
-        && existsSync(candidate) && (await stat(candidate)).isFile()) {
+    if (
+      (candidate === distDir || candidate.startsWith(distDir + sep)) &&
+      existsSync(candidate) &&
+      (await stat(candidate)).isFile()
+    ) {
       serveFile(response, candidate)
       return
     }
@@ -137,8 +157,9 @@ const server = createServer(async (request, response) => {
   } catch (error) {
     if (response.headersSent) response.destroy()
     else {
-      response.writeHead(error instanceof URIError || error instanceof TypeError ? 400 : 500,
-        { 'Content-Type': 'application/json; charset=utf-8' })
+      response.writeHead(error instanceof URIError || error instanceof TypeError ? 400 : 500, {
+        'Content-Type': 'application/json; charset=utf-8',
+      })
       response.end(JSON.stringify({ detail: 'Unable to handle request.' }))
     }
   }
@@ -157,7 +178,11 @@ server.on('upgrade', (request, socket, head) => {
     reject(400, 'Bad Request')
     return
   }
-  if (!quizRoomsEnabled || pathname !== roomSocketPath || (request.headers.upgrade || '').toLowerCase() !== 'websocket') {
+  if (
+    !quizRoomsEnabled ||
+    pathname !== roomSocketPath ||
+    (request.headers.upgrade || '').toLowerCase() !== 'websocket'
+  ) {
     reject(404, 'Not Found')
     return
   }

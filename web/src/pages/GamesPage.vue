@@ -1,15 +1,9 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { RouterLink } from 'vue-router'
-import {
-  Headphones,
-  Sparkles,
-  Trophy,
-  Users,
-} from '@lucide/vue'
+import { Headphones, Sparkles, Trophy, Users } from '@lucide/vue'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
 import {
   isFinished as isWorldcupFinished,
   load as loadWorldcup,
@@ -17,7 +11,7 @@ import {
 } from '@/lib/worldcup'
 import { QUESTIONS as TASTE_QUESTIONS, scoreAnswers, typeCode } from '@/lib/taste-quiz'
 
-type GameId = 'singer' | 'worldcup' | 'taste'
+type GameId = 'singer' | 'worldcup' | 'taste' | 'room'
 
 interface GameProgress {
   badge: string
@@ -32,8 +26,6 @@ interface GameEntry {
   icon: Component
   progress: GameProgress | null
 }
-
-const roomsEnabled = import.meta.env.DEV
 
 function readSingerProgress(): GameProgress | null {
   try {
@@ -110,6 +102,15 @@ const games = computed<GameEntry[]>(() => [
     icon: Sparkles,
     progress: readTasteProgress(),
   },
+  {
+    id: 'room',
+    category: '멀티플레이',
+    title: '같이 맞추기',
+    description: '방 코드를 공유해 친구와 함께 노래를 듣고 제목·가수·연도를 맞혀 보세요.',
+    to: '/games/room',
+    icon: Users,
+    progress: null,
+  },
 ])
 </script>
 
@@ -162,46 +163,5 @@ const games = computed<GameEntry[]>(() => [
         </Card>
       </li>
     </ul>
-
-    <section v-if="roomsEnabled" class="games-beta-section" aria-label="로컬 개발 베타 게임">
-      <Separator class="my-6" />
-      <Card class="game-entry-card game-entry-card--beta t-learn" data-game="room">
-        <div class="game-entry-icon" aria-hidden="true">
-          <Users />
-        </div>
-
-        <div class="game-entry-body">
-          <div class="game-entry-meta">
-            <span class="game-entry-category">멀티플레이</span>
-            <Badge variant="outline" class="game-entry-progress">로컬 베타</Badge>
-          </div>
-          <h2 class="game-entry-title">
-            <RouterLink to="/games/room" class="game-entry-link">같이 맞추기</RouterLink>
-          </h2>
-          <p class="game-entry-description">
-            방 코드를 공유해 친구와 함께 오리지널 곡 제목을 맞혀 보세요.
-          </p>
-        </div>
-
-        <span class="game-entry-chevron t-learn-chevron" aria-hidden="true">
-          <svg viewBox="0 0 16 16" width="16" height="16" fill="none">
-            <path
-              class="t-learn-arm t-learn-arm-top"
-              d="M6 4L10 8"
-              stroke="currentColor"
-              stroke-width="1.75"
-              stroke-linecap="round"
-            />
-            <path
-              class="t-learn-arm t-learn-arm-bot"
-              d="M10 8L6 12"
-              stroke="currentColor"
-              stroke-width="1.75"
-              stroke-linecap="round"
-            />
-          </svg>
-        </span>
-      </Card>
-    </section>
   </div>
 </template>

@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     runtime_cutover_enabled: bool = False
     live_site_monitor_enabled: bool = True
     # Title quiz rooms (beta, 2026-12-01): off unless set; only local development turns it on for now.
-    quiz_rooms_enabled: bool = False
+    quiz_rooms_enabled: bool = True  # QUIZ_ROOMS_ENABLED=false closes the title quiz rooms
     cors_allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     x_provider: Literal["auto", "twscrape", "x_api"] = "auto"
     x_bearer_token: str | None = None

@@ -16,7 +16,7 @@ from app.services import quiz_room_pool as pool
 from app.services.quiz_rooms import Hub, RoomError
 
 router = APIRouter(prefix='/quiz/rooms', tags=['quiz'])
-MAX_MESSAGE_BYTES = 2048
+MAX_MESSAGE_BYTES = 8192  # settings may list up to pool.MAX_PICKED_ARTISTS singer ids
 
 
 class PoolAgency(BaseModel):
@@ -24,10 +24,20 @@ class PoolAgency(BaseModel):
     count: int
 
 
+class PoolArtist(BaseModel):
+    id: int
+    name: str
+    name_ko: str | None
+    group: str  # one of pool.SELECTABLE_AGENCIES, or 'others' (other agencies and independents)
+    agency: str | None
+    count: int
+
+
 class RoomPool(BaseModel):
     total: int
     min_songs: int
-    agencies: list[PoolAgency]
+    agencies: list[PoolAgency]  # pool.GROUPS: the four agencies, then 'others'
+    artists: list[PoolArtist]  # singers with at least one askable title, most titles first
 
 
 def _load_songs(source: str) -> list[pool.Song]:
@@ -49,12 +59,12 @@ def room_pool(session: Annotated[Session, Depends(get_catalog_session)], respons
     if not settings.quiz_rooms_enabled:
         raise HTTPException(404, 'Not Found')
     response.headers['Cache-Control'] = 'private, max-age=300'
-    return pool.summary(pool.load(session, source))
+    return pool.summary(pool.load(session, source), pool.artist_names(session))
 
 
 @router.websocket('/ws')
 async def room_socket(websocket: WebSocket):
-    # Beta: closed unless QUIZ_ROOMS_ENABLED=true (local development only for now).
+    # Open by default since 2026-12-02; QUIZ_ROOMS_ENABLED=false closes it.
     if not settings.quiz_rooms_enabled:
         await websocket.close(code=1008)
         return
